@@ -51,6 +51,7 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			if (path.indexOf("/dsh-purge/apply") !== -1) return 240000;
 			if (path.indexOf("/dsh-purge/revert") !== -1) return 120000;
 			if (path.indexOf("/dsh-purge/restart") !== -1) return 60000;
+			if (path.indexOf("/dsh-purge/snapshots") !== -1) return 120000;
 			return 20000;
 		}
 		function isAbortError(e) {
@@ -196,6 +197,25 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"metric.bak.no": "无备份",
 			"metric.bak.hint": "备份",
 			"metric.compat.hint": "兼容级别",
+			"gauge.label": "口径",
+			"gauge.entries": "条目 {n}",
+			"gauge.applicable": "应适用 {n}",
+			"gauge.applied": "已应用 {n}",
+			"gauge.na": "不适用 {n}",
+			"gauge.skipped": "跳过 {n}",
+			"gauge.display": "显示行 {a} / {d}",
+			"snap.title": "维护 · 快照代际",
+			"snap.meta": "{n} 代 · {size} / 上限 2 GB",
+			"snap.current": "当前",
+			"snap.ok": "完整",
+			"snap.bad": "校验失败",
+			"snap.restore": "回滚",
+			"snap.busy": "回滚中",
+			"snap.confirm": "回滚到 {id}？会先把当前状态再留一代，回滚本身也可撤销。",
+			"snap.restored": "已回滚 {n} 个文件，重启后生效",
+			"snap.empty": "还没有快照，应用一次就会生成",
+			"snap.note": "保留 5 代 / 2 GB，超出滚动删最旧；重启后生效",
+			"snap.loading": "读取快照…",
 			"compat.located": "已定位",
 			"compat.kernel-only": "仅内核校验",
 			"compat.unsupported": "未适配",
@@ -579,6 +599,25 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"metric.bak.no": "No backup",
 			"metric.bak.hint": "Backup",
 			"metric.compat.hint": "Compat level",
+			"gauge.label": "SCOPE",
+			"gauge.entries": "entries {n}",
+			"gauge.applicable": "applicable {n}",
+			"gauge.applied": "applied {n}",
+			"gauge.na": "n/a {n}",
+			"gauge.skipped": "skipped {n}",
+			"gauge.display": "display rows {a} / {d}",
+			"snap.title": "Maintenance · snapshots",
+			"snap.meta": "{n} generations · {size} / 2 GB cap",
+			"snap.current": "current",
+			"snap.ok": "verified",
+			"snap.bad": "verify failed",
+			"snap.restore": "Restore",
+			"snap.busy": "Restoring",
+			"snap.confirm": "Restore {id}? The current state will be snapshotted first.",
+			"snap.restored": "Restored {n} files. Restart to take effect.",
+			"snap.empty": "No snapshots yet. Apply once to create the first.",
+			"snap.note": "Keep 5 generations / 2 GB, oldest pruned first. Restart to take effect.",
+			"snap.loading": "Reading snapshots…",
 			"compat.located": "Located",
 			"compat.kernel-only": "Kernel-only",
 			"compat.unsupported": "Unsupported",
@@ -1204,6 +1243,77 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 .dshp-dock[data-theme="white"] .dshp-dock-body .rt-err{color:#9a3434!important}
 .dshp-dock[data-theme="dusk"] .dshp-dock-body .rt-err{color:#f0b4b4!important}
 .dshp-dock-body .rt-rep-http,.dshp-dock-body pre{background:var(--rt-well)!important;color:var(--dshp-ink)!important;border:1px solid var(--dshp-line)!important}
+
+/* ===== v3 · 纸与线适配层（2026-12-06）：只改观感，不动布局与交互 ===== */
+.dshp-root{--dshp-serif:"Source Han Serif SC","Noto Serif SC","Songti SC",Georgia,serif;--dshp-paper:#faf7f0;--dshp-ink:#17150f;--dshp-mute:#6c665a;--dshp-line:#e1dbcb;--dshp-line-strong:#c7c0ae;--dshp-fill:#efeade;--dshp-accent:#196b5d;--dshp-accent-soft:#e3eee8;--dshp-accent-2:#9e4b2e;--dshp-tint-2:#f4e6de;--dshp-ok:#4a6b3a;--dshp-warn:#8a6412;--dshp-bad:#a32a1e;--dshp-danger:#a32a1e;--dshp-hi:transparent;--dshp-glass:none;max-width:1000px;gap:20px;padding:0;border-radius:0}
+.dshp-root[data-theme="dusk"]{--dshp-paper:#1b1814;--dshp-ink:#ede7d8;--dshp-mute:#918a79;--dshp-line:#2d2922;--dshp-line-strong:#443e34;--dshp-fill:#262219;--dshp-accent:#4fb09b;--dshp-accent-soft:#1c332d;--dshp-accent-2:#c67e59;--dshp-tint-2:#35251e;--dshp-ok:#9bb884;--dshp-warn:#c9a54f;--dshp-bad:#d96a5e;--dshp-danger:#d96a5e;--dshp-hi:transparent}
+.dshp-panel,.dshp-metric,.dshp-group,.dshp-ask,.dshp-modal,.dshp-rulelist,.dshp-active,.dshp-switch,.dshp-editor,.dshp-cwd-list,.dshp-create{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
+.dshp-panel{padding:20px;border-radius:8px;border-color:var(--dshp-line);background:var(--dshp-paper)}
+.dshp-head{margin-bottom:14px}
+.dshp-title{font-family:var(--dshp-serif);font-size:28px;line-height:1.3;font-weight:600}
+.dshp-kicker{letter-spacing:.12em}
+.dshp-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:2px 0 16px;border-top:1px solid var(--dshp-line-strong);counter-reset:dshp-metric}
+.dshp-metric{counter-increment:dshp-metric;border:0;border-right:1px solid var(--dshp-line);border-radius:0;background:transparent;min-height:0;padding:12px 16px 4px;gap:2px}
+.dshp-metric:first-child{padding-left:0}
+.dshp-metric:last-child{border-right:0;padding-right:0}
+.dshp-metric::before{content:"0" counter(dshp-metric);font:500 11px/1 var(--dshp-mono);letter-spacing:.02em;color:var(--dshp-mute);margin-bottom:6px}
+.dshp-metric b{font-family:var(--dshp-serif);font-size:28px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
+.dshp-metric span{font-size:11px;line-height:1.5}
+.dshp-bar{height:2px;border-radius:0;margin:10px 0 18px}
+.dshp-pill{border-radius:2px;background:transparent;padding:1px 6px;font-size:11px}
+.dshp-pill::before{width:5px;height:5px;border-radius:1px}
+.dshp-btn{border-radius:4px;font-size:13px;line-height:20px;font-weight:500;padding:6px 12px;transition:background-color 160ms ease,opacity 160ms ease}
+.dshp-btn:hover:not(:disabled),.dshp-btn:active:not(:disabled){transform:none}
+.dshp-btn-tiny{padding:3px 10px;font-size:12px;line-height:18px}
+.dshp-field,.dshp-area{border-radius:4px;background:var(--dshp-paper);font-size:12px;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.dshp-sub{margin:22px 0 10px;padding-top:14px;border-top:1px solid var(--dshp-line)}
+.dshp-sub h4{font-size:13px;font-weight:600}
+.dshp-group{border:0;border-top:1px solid var(--dshp-line);border-radius:0;background:transparent;margin:0}
+.dshp-group-h{padding:9px 0}
+.dshp-group-h strong{font-size:13px}
+.dshp-table th{padding:7px 6px;font:500 11px/1 var(--dshp-mono);letter-spacing:.02em;border-bottom-color:var(--dshp-line-strong)}
+.dshp-table td{padding:7px 6px;font-size:13px}
+.dshp-table th:last-child,.dshp-table td:last-child{text-align:right}
+.dshp-flow-node b{border-radius:2px;font-size:10px}
+.dshp-flow-node.is-cur b{box-shadow:none;background:var(--dshp-accent);border-color:var(--dshp-accent);color:#fff}
+.dshp-modal{border-radius:8px;box-shadow:0 12px 32px rgba(23,21,15,.18)!important}
+.dshp-now-mark,.dshp-cwd-badge{border-radius:2px;background:transparent}
+.dshp-root[data-theme="dusk"] .dshp-btn-primary,.dshp-root[data-theme="dusk"] .dshp-btn-primary:hover:not(:disabled){color:#10201d}
+.dshp-root[data-theme="dusk"] .dshp-flow-node.is-cur b{color:#10201d}
+.dshp-maint{margin-top:22px;padding-top:16px;border-top:1px solid var(--dshp-line-strong)}
+.dshp-maint-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.dshp-maint-h h4{margin:0;font-size:13px;font-weight:600}
+.dshp-maint-meta{font:400 11px/1 var(--dshp-mono);color:var(--dshp-mute);font-variant-numeric:tabular-nums}
+.dshp-snaps{list-style:none;margin:0;padding:0;border-top:1px solid var(--dshp-line)}
+.dshp-snap-row{display:grid;grid-template-columns:240px minmax(0,1fr) 84px 92px;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--dshp-line)}
+.dshp-snap-id{font:400 12px/1.5 var(--dshp-mono);color:var(--dshp-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dshp-snap-meta{font-size:11px;color:var(--dshp-mute);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dshp-tag{display:inline-block;margin-left:8px;padding:1px 5px;border:1px solid currentColor;color:var(--dshp-accent);font:500 11px/1.2 var(--dshp-sans);vertical-align:1px}
+.dshp-st{font:500 12px/1.4 var(--dshp-sans)}
+.dshp-st.is-ok{color:var(--dshp-ok)}
+.dshp-st.is-bad{color:var(--dshp-bad)}
+.dshp-snap-act{text-align:right}
+.dshp-maint-note{margin:10px 0 0;font-size:11px;line-height:1.6;color:var(--dshp-mute)}
+@media (max-width:640px){.dshp-snap-row{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}.dshp-snap-meta,.dshp-st{grid-column:1}.dshp-snap-act{grid-column:2;grid-row:1/span 2}}
+.dshp-ask,.dshp-active,.dshp-rulelist,.dshp-editor,.dshp-cwd-list,.dshp-create,.dshp-switch{border-radius:4px}
+.dshp-gauge{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0 0 14px;padding:6px 10px;border-left:2px solid var(--dshp-accent-2,#9e4b2e);background:var(--dshp-tint-2,#f4e6de);font-size:11px;line-height:1.7;color:var(--dshp-mute)}
+.dshp-gauge-label{font:500 11px/1 var(--dshp-mono);letter-spacing:.02em;color:var(--dshp-accent-2,#9e4b2e)}
+.dshp-gauge b{font:500 12px/1 var(--dshp-mono);color:var(--dshp-ink);font-variant-numeric:tabular-nums}
+.dshp-gauge-sep{color:color-mix(in srgb,var(--dshp-line-strong) 70%,transparent)}
+.dshp-gauge-alt em{font-style:normal;color:var(--dshp-mute)}
+@media (max-width:640px){.dshp-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.dshp-metric{padding:10px 12px 2px}.dshp-metric:nth-child(2n){border-right:0;padding-right:0}.dshp-metric:nth-child(2n+1){padding-left:0}.dshp-title{font-size:24px}}
+@media (max-width:640px){
+  .dshp-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:6px 2px;overflow:visible;align-items:start}
+  .dshp-flow-kind{grid-column:1/-1;margin:0 0 2px}
+  .dshp-flow-wire{display:none}
+  .dshp-flow-node{min-width:0}
+  .dshp-flow-node em{font-size:10px;line-height:1.3;white-space:normal;text-align:center}
+  .dshp-snap-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"id act" "meta act" "st act";row-gap:2px}
+  .dshp-snap-id{grid-area:id}
+  .dshp-snap-meta{grid-area:meta}
+  .dshp-st{grid-area:st;font-size:11px}
+  .dshp-snap-act{grid-area:act;align-self:center}
+}
 `;
 
 		function formatSize(bytes) {
@@ -1678,7 +1788,68 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 			return node;
 		}
 
-		function PurgifySection() {
+				function SnapshotsSection({ t }) {
+			const [items, setItems] = useState(null);
+			const [err, setErr] = useState("");
+			const [busy, setBusy] = useState("");
+			const [notice, setNotice] = useState("");
+			const load = useCallback(() => {
+				apiJson("/dsh-purge/snapshots")
+					.then((d) => { setItems(Array.isArray(d && d.items) ? d.items : []); setErr(""); })
+					.catch((e) => setErr(String((e && e.message) || e)));
+			}, []);
+			useEffect(() => { load(); }, [load]);
+			const total = (items || []).reduce((n, s) => n + Number(s.bytes || 0), 0);
+			const size = (n) => {
+				const b = Number(n) || 0;
+				if (b >= 1073741824) return (b / 1073741824).toFixed(1).replace(/\.0$/, "") + " GB";
+				if (b >= 1048576) return Math.round(b / 1048576) + " MB";
+				if (b >= 1024) return Math.round(b / 1024) + " KB";
+				return b + " B";
+			};
+			const restore = async (id) => {
+				if (!window.confirm(t("snap.confirm").replace("{id}", id))) return;
+				setBusy(id);
+				setNotice("");
+				try {
+					const d = await apiJson("/dsh-purge/snapshots/restore", {
+						method: "POST",
+						headers: { "content-type": "application/json" },
+						body: JSON.stringify({ id }),
+					});
+					setNotice(t("snap.restored").replace("{n}", String((d && d.restored ? d.restored.length : 0))));
+					load();
+				} catch (e) {
+					setNotice(String((e && e.message) || e));
+				} finally {
+					setBusy("");
+				}
+			};
+			if (err) return h("p", { className: "dshp-hint", style: { margin: "12px 0 0", fontSize: 12, color: "var(--dshp-bad)" } }, err);
+			if (!items) return h("p", { className: "dshp-hint", style: { margin: "12px 0 0", fontSize: 12, color: "var(--dshp-mute)" } }, t("snap.loading"));
+			return h("div", { className: "dshp-maint" },
+				h("div", { className: "dshp-maint-h" },
+					h("h4", null, t("snap.title")),
+					h("span", { className: "dshp-maint-meta" }, t("snap.meta").replace("{n}", String(items.length)).replace("{size}", size(total))),
+				),
+				items.length ? h("ol", { className: "dshp-snaps" }, items.map((s, i) => h("li", { key: s.id, className: "dshp-snap-row" },
+					h("span", { className: "dshp-snap-id" }, s.id, i === 0 ? h("span", { className: "dshp-tag" }, t("snap.current")) : null),
+					h("span", { className: "dshp-snap-meta" }, (s.reason || "—") + " · " + size(s.bytes)),
+					h("span", { className: "dshp-st " + (s.verified ? "is-ok" : "is-bad") }, s.verified ? t("snap.ok") : t("snap.bad")),
+					h("span", { className: "dshp-snap-act" },
+						h("button", {
+							type: "button",
+							className: "dshp-btn dshp-btn-ghost dshp-btn-tiny",
+							disabled: i === 0 || !s.verified || Boolean(busy),
+							onClick: () => restore(s.id),
+						}, busy === s.id ? t("snap.busy") : t("snap.restore")),
+					),
+				))) : h("p", { className: "dshp-maint-note" }, t("snap.empty")),
+				h("p", { className: "dshp-maint-note" }, t("snap.note")),
+				notice ? h("p", { className: "dshp-maint-note", style: { color: "var(--dshp-ink)" } }, notice) : null,
+			);
+		}
+function PurgifySection() {
 			const t = useT();
 			const tRef = useRef(t);
 			tRef.current = t;
@@ -2301,6 +2472,16 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 					h("div", { className: "dshp-metric" }, h("div", { className: "dshp-skel" }), h("div", { className: "dshp-skel", style: { width: "40%" } })),
 					h("div", { className: "dshp-metric" }, h("div", { className: "dshp-skel" }), h("div", { className: "dshp-skel", style: { width: "40%" } })),
 				),
+				s && s.patches_entries ? h("p", { className: "dshp-gauge" },
+					h("span", { className: "dshp-gauge-label" }, t("gauge.label")),
+					h("span", null, t("gauge.entries").replace("{n}", String(s.patches_entries_total ?? "—"))),
+					h("span", null, "· " + t("gauge.applicable").replace("{n}", String(s.patches_entries.total || 0))),
+					h("span", null, "· " + t("gauge.applied").replace("{n}", String(s.patches_entries.applied || 0))),
+					h("span", null, "· " + t("gauge.na").replace("{n}", String(s.patches_entries.na || 0))),
+					h("span", null, "· " + t("gauge.skipped").replace("{n}", String(s.patches_entries.skipped || 0))),
+					h("span", { className: "dshp-gauge-sep" }, "｜"),
+					h("span", { className: "dshp-gauge-alt" }, t("gauge.display").replace("{a}", String(s.patches_applied ?? 0)).replace("{d}", String(s.patches_total ?? 0))),
+				) : null,
 				h(ApplyFlow, { progress: s && s.apply_progress, busy: patchBusy || uninstallBusy, t: t }),
 				h("div", { className: "dshp-bar", "aria-hidden": "true" }, h("i", { style: { transform: "scaleX(" + (pct / 100) + ")" } })),
 				h(PatchGroups, { state: s }),
@@ -2346,6 +2527,7 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 					},
 				}) : null,
 				// h(ContinueRetrySection, null),
+				h(SnapshotsSection, { t: t }),
 				h("div", { className: "dshp-sub" },
 					h("h4", null, t("override.title")),
 					h("div", { className: "dshp-row", style: { margin: 0 } },

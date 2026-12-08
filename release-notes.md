@@ -1,3 +1,18 @@
+# 1.2.16
+
+## 中文
+
+- **面板换成「纸与线」v3**：补丁 / 回滚 / 演练三个面板统一矿物色（石绿 / 赭石 / 靛青）、衬线标题、01–04 指标编号、2px 进度条、方角 pill 与 4px 按钮、扁平表格与分组；暗色主按钮改深字保证对比度，移动端流程条改网格、快照行三行重排。
+- **快照代际与单份回滚**：新增 `lib/snapshot.js`（时间戳目录 + manifest + sha256、先写临时目录再改名、双上限滚动清理 5 份 / 2 GB、整份校验）；`backupAll` 写盘前先落一代快照，失败不阻塞老 `.bak` 兜底但会进 selfcheck；新增 `GET /dsh-purge/snapshots` 与 `POST /dsh-purge/snapshots/restore`（先 dry-run 拿计划 → 自动留 `pre-restore` 一代 → 再回滚），面板「维护 · 快照代际」支持查看校验状态、回滚二次确认、当前代禁回滚。
+- **修复**：`gatherState` 里 `desktopShim` 被 `const` 困在 `if` 块内，桌面端打开设置页直接 500（`ReferenceError`）；口径行补 `patches_entries_total`，条目口径与显示行口径分列，不再混算。
+- **测试**：新增 23 条（快照 / 写入钩子 / 回滚 / 列表保真），全套 `node --test` **298 通过 / 0 失败**。
+
+## English
+
+- **Panels restyled to Paper & Line v3**: patch / rewind / drill panels share a mineral palette (stone green / ochre / indigo), serif titles, 01–04 metric counters, 2px progress bar, square pills, 4px buttons, flat tables; dark primary buttons use dark text for contrast, and the mobile flow strip becomes a grid with a three-row snapshot layout.
+- **Snapshot generations and single-generation restore**: new `lib/snapshot.js` (timestamped directory + manifest + sha256, temp-dir then rename, rolling cap 5 / 2 GB, whole-snapshot verification); `backupAll` takes a snapshot before touching files and never blocks the legacy `.bak` fallback; new `GET /dsh-purge/snapshots` and `POST /dsh-purge/snapshots/restore` (dry-run plan → automatic `pre-restore` generation → restore), with a maintenance section showing verification state, a confirm step, and the current generation protected from rollback.
+- **Fixes**: `desktopShim` was `const`-scoped inside an `if` block in `gatherState`, so opening settings on desktop returned 500 (`ReferenceError`); the scope row now gets `patches_entries_total`, keeping entry-scope and display-row-scope counts separate.
+- **Tests**: +23 (snapshot / write hook / restore / list fidelity); full `node --test` **298 pass / 0 fail**.
 # 1.2.15
 
 ## 中文
