@@ -127,7 +127,7 @@
   "releases": {
     "0.2.2-rc.5": {
       "status": "supported",
-      "plugin": "1.2.15",
+      "plugin": "1.2.16",
       "evidence": {
         "contract": "verified",
         "applySim": "verified",
@@ -175,7 +175,7 @@
   "matrix": [
     {
       "dsh": "0.2.2-rc.5",
-      "plugin": "1.2.15",
+      "plugin": "1.2.16",
       "status": "supported",
       "evidence": {
         "contract": "verified",
