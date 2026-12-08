@@ -1,3 +1,13 @@
+# 1.2.19
+
+## 中文
+
+- **移动端操作留痕表头修正**：300px 宽下「最近 3 次 · 失败 1」会顶到右边缘裁掉末尾；失败计数改为桌面限定，移动端只保留「最近 N 次」，失败仍由行首红线标识。
+
+## English
+
+- **Mobile history header fix**: at 300px wide, "Last 3 · Failed 1" ran into the right edge and clipped; the failure count is now desktop-only, while mobile keeps "Last N" and the per-row red rule still marks failures.
+
 # 1.2.18
 
 ## 中文

@@ -1389,6 +1389,7 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
   .dshp-hist-meta{display:block;white-space:normal}
   .dshp-hist-dur{display:none}
   .dshp-hist-dur-m{display:inline}
+  .dshp-hist-failcount{display:none}
 }
 .dshp-ask,.dshp-active,.dshp-rulelist,.dshp-editor,.dshp-cwd-list,.dshp-create,.dshp-switch{border-radius:4px}
 .dshp-gauge{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0 0 14px;padding:6px 10px;border-left:2px solid var(--dshp-accent-2,#9e4b2e);background:var(--dshp-tint-2,#f4e6de);font-size:11px;line-height:1.7;color:var(--dshp-mute)}
@@ -2037,7 +2038,10 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 			const head = h("div", { className: "dshp-maint-h" },
 				h("h4", null, t("hist.title")),
 				h("span", { className: "dshp-maint-meta" }, items
-					? t("hist.meta").replace("{n}", String(items.length)) + (failCount ? " · " + t("hist.metaFail").replace("{n}", String(failCount)) : "")
+					? [
+						t("hist.meta").replace("{n}", String(items.length)),
+						failCount ? h("span", { key: "fail", className: "dshp-hist-failcount" }, " · " + t("hist.metaFail").replace("{n}", String(failCount))) : null,
+					]
 					: t("hist.reading")),
 			);
 			const foot = h("p", { className: "dshp-maint-note" }, t("hist.note"));
