@@ -58,6 +58,9 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			const msg = String((e && e.message) || e || "");
 			return (e && e.name === "AbortError") || /aborted|abort/i.test(msg);
 		}
+		function notifyHistoryChanged() {
+			try { window.dispatchEvent(new Event("dsh-purge:history")); } catch { /* noop */ }
+		}
 		async function apiJson(p, init) {
 			const ctrl = new AbortController();
 			const timer = setTimeout(() => ctrl.abort(), apiTimeoutMs(p, init));
@@ -86,7 +89,7 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 					clearTimeout(timer);
 					const method = String((init && init.method) || "GET").toUpperCase();
 					if (method !== "GET") {
-						try { window.dispatchEvent(new Event("dsh-purge:history")); } catch { /* noop */ }
+						notifyHistoryChanged();
 					}
 				}
 		}
@@ -229,6 +232,7 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"snap.confirmBtn": "确认回滚",
 			"hist.title": "维护 · 操作留痕",
 			"hist.meta": "最近 {n} 次",
+			"hist.metaFail": "失败 {n}",
 			"hist.reading": "读取中…",
 			"hist.emptyTitle": "还没有操作记录",
 			"hist.emptyHint": "应用、回退或卸载一次后，这里会留下时间、版本和结果。",
@@ -240,6 +244,8 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"hist.update": "更新",
 			"hist.restore": "回滚",
 			"hist.fail": "失败 {ids}",
+			"hist.incomplete": "未完成",
+			"hist.note": "只记动作与结果，不记补丁内容；最多保留 200 条。",
 			"compat.located": "已定位",
 			"compat.kernel-only": "仅内核校验",
 			"compat.unsupported": "未适配",
@@ -649,6 +655,7 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"snap.confirmBtn": "Confirm restore",
 			"hist.title": "Maintenance · history",
 			"hist.meta": "Last {n}",
+			"hist.metaFail": "Failed {n}",
 			"hist.reading": "Reading…",
 			"hist.emptyTitle": "No history yet",
 			"hist.emptyHint": "Apply, revert, or uninstall once and the time, version, and result will be kept here.",
@@ -660,6 +667,8 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"hist.update": "Update",
 			"hist.restore": "Restore",
 			"hist.fail": "Failed {ids}",
+			"hist.incomplete": "Incomplete",
+			"hist.note": "Actions and results only; the last 200 entries are kept.",
 			"compat.located": "Located",
 			"compat.kernel-only": "Kernel-only",
 			"compat.unsupported": "Unsupported",
@@ -1352,7 +1361,7 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 .dshp-snap-notice.is-bad{border-left-color:var(--dshp-danger);background:var(--dshp-tint-2)}
 .dshp-maint-note{margin:10px 0 0;font-size:11px;line-height:1.6;color:var(--dshp-mute)}
 .dshp-hist{list-style:none;margin:0;padding:0;border-top:1px solid var(--dshp-line)}
-.dshp-hist-row{display:grid;grid-template-columns:80px 64px minmax(0,1fr);align-items:center;gap:12px;padding:8px 0 8px 10px;border-bottom:1px solid var(--dshp-line)}
+.dshp-hist-row{display:grid;grid-template-columns:80px 64px minmax(0,1fr) 52px;align-items:center;gap:12px;padding:8px 0 8px 10px;border-bottom:1px solid var(--dshp-line)}
 .dshp-hist-row:last-child{border-bottom:0}
 .dshp-hist-time{font:400 10.5px/1.5 var(--dshp-mono);color:var(--dshp-mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .dshp-hist-type{justify-self:start;padding:2px 7px;border:1px solid currentColor;font-family:var(--dshp-sans,inherit);font-size:10px;font-weight:500;line-height:1.3;letter-spacing:.03em;white-space:nowrap}
@@ -1361,8 +1370,13 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 .dshp-hist-type.is-restore{color:var(--dshp-accent-3)}
 .dshp-hist-type.is-update{color:var(--dshp-accent-3)}
 .dshp-hist-type.is-uninstall{color:var(--dshp-bad)}
-.dshp-hist-meta{min-width:0;font-family:var(--dshp-sans,inherit);font-size:11px;font-weight:400;line-height:1.5;color:var(--dshp-mute);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dshp-hist-meta{display:flex;align-items:baseline;gap:12px;min-width:0;font-family:var(--dshp-sans,inherit);font-size:11px;font-weight:400;line-height:1.5;color:var(--dshp-mute);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
 .dshp-hist-row.is-bad .dshp-hist-meta{color:var(--dshp-bad)}
+.dshp-hist-row.is-bad{box-shadow:inset 2px 0 0 var(--dshp-bad)}
+.dshp-hist-sum{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dshp-hist-dur{margin-left:auto;font:400 10.5px/1.5 var(--dshp-mono);color:var(--dshp-mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dshp-hist-row.is-bad .dshp-hist-dur{color:var(--dshp-bad)}
+.dshp-hist-dur-m{display:none}
 .dshp-hist-empty{margin:2px 0 0;font-size:11px;line-height:1.6;color:var(--dshp-mute)}
 .dshp-hist-empty b{font-weight:600;color:var(--dshp-ink)}
 @media (max-width:640px){
@@ -1371,8 +1385,10 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
   .dshp-snap-meta{grid-area:meta;white-space:normal}
   .dshp-st{grid-area:st;justify-self:start;font-size:10px}
   .dshp-snap-act{grid-area:act;align-self:center}
-  .dshp-hist-row{grid-template-columns:68px 58px minmax(0,1fr);gap:8px;padding-left:0}
-  .dshp-hist-meta{white-space:normal}
+  .dshp-hist-row{grid-template-columns:68px 58px minmax(0,1fr);gap:8px;padding-left:10px}
+  .dshp-hist-meta{display:block;white-space:normal}
+  .dshp-hist-dur{display:none}
+  .dshp-hist-dur-m{display:inline}
 }
 .dshp-ask,.dshp-active,.dshp-rulelist,.dshp-editor,.dshp-cwd-list,.dshp-create,.dshp-switch{border-radius:4px}
 .dshp-gauge{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0 0 14px;padding:6px 10px;border-left:2px solid var(--dshp-accent-2,#9e4b2e);background:var(--dshp-tint-2,#f4e6de);font-size:11px;line-height:1.7;color:var(--dshp-mute)}
@@ -1988,11 +2004,13 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 		function HistorySection({ t }) {
 			const [items, setItems] = useState(null);
 			const [err, setErr] = useState("");
+			const seq = useRef(0);
 			const load = useCallback(() => {
+				const n = ++seq.current;
 				setErr("");
 				apiJson("/dsh-purge/history?limit=10")
-					.then((d) => setItems(Array.isArray(d && d.items) ? d.items : []))
-					.catch((e) => setErr(String((e && e.message) || e)));
+					.then((d) => { if (n === seq.current) setItems(Array.isArray(d && d.items) ? d.items : []); })
+					.catch((e) => { if (n === seq.current) setErr(String((e && e.message) || e)); });
 			}, []);
 			useEffect(() => { load(); }, [load]);
 			useEffect(() => {
@@ -2015,10 +2033,14 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 				const v = t(key);
 				return v === key ? type : v;
 			};
+			const failCount = (items || []).filter((e) => e && e.ok === false).length;
 			const head = h("div", { className: "dshp-maint-h" },
 				h("h4", null, t("hist.title")),
-				h("span", { className: "dshp-maint-meta" }, items ? t("hist.meta").replace("{n}", String(items.length)) : t("hist.reading")),
+				h("span", { className: "dshp-maint-meta" }, items
+					? t("hist.meta").replace("{n}", String(items.length)) + (failCount ? " · " + t("hist.metaFail").replace("{n}", String(failCount)) : "")
+					: t("hist.reading")),
 			);
+			const foot = h("p", { className: "dshp-maint-note" }, t("hist.note"));
 			if (err) {
 				return h("div", { className: "dshp-maint" }, head,
 					h("div", { className: "dshp-snap-empty is-bad" },
@@ -2028,36 +2050,44 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 					h("div", { className: "dshp-snap-ops" },
 						h("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-tiny", onClick: load }, t("hist.retry")),
 					),
+					foot,
 				);
 			}
 			if (!items) {
 				return h("div", { className: "dshp-maint", "aria-busy": "true" }, head,
-					h("ol", { className: "dshp-hist" }, [0, 1].map((i) => h("li", { key: i, className: "dshp-hist-row is-skel" },
+					h("ol", { className: "dshp-hist", "aria-label": t("hist.title") }, [0, 1].map((i) => h("li", { key: i, className: "dshp-hist-row is-skel" },
 						h("span", { className: "dshp-skel", style: { width: "70%" } }),
 						h("span", { className: "dshp-skel", style: { width: "48px" } }),
 						h("span", { className: "dshp-skel", style: { width: "56%" } }),
+						h("span", { className: "dshp-skel", style: { width: "28px" } }),
 					))),
+					foot,
 				);
 			}
-			const body = items.length ? h("ol", { className: "dshp-hist" }, items.map((e) => {
+			const body = items.length ? h("ol", { className: "dshp-hist", "aria-label": t("hist.title") }, items.map((e) => {
 				const failed = Array.isArray(e.failed) ? e.failed : [];
 				const bits = [];
 				if (e.version) bits.push("v" + e.version);
 				if (Number(e.applied) || Number(e.total)) bits.push((Number(e.applied) || 0) + "/" + (Number(e.total) || 0));
 				if (e.type === "update" && e.note) bits.push(e.note);
 				if (failed.length) bits.push(t("hist.fail").replace("{ids}", failed.slice(0, 2).join(", ") + (failed.length > 2 ? "…" : "")));
-				if (Number(e.duration_ms)) bits.push(dur(e.duration_ms));
-				const title = [stamp(e.at, true), failed.length ? failed.join(", ") : "", e.type === "update" ? "" : e.note].filter(Boolean).join(" · ");
+				if (e.ok === false && !failed.length && e.type !== "update") bits.push(t("hist.incomplete"));
+				const failTitle = failed.length > 5 ? failed.slice(0, 5).join(", ") + "…" : failed.join(", ");
+				const title = [stamp(e.at, true), failTitle, e.type === "update" ? "" : e.note].filter(Boolean).join(" · ");
 				return h("li", { key: e.at + "-" + e.type + "-" + failed.length, className: "dshp-hist-row" + (e.ok === false ? " is-bad" : "") },
 					h("span", { className: "dshp-hist-time", title: stamp(e.at, true) }, stamp(e.at, false)),
 					h("span", { className: "dshp-hist-type is-" + String(e.type || "unknown") }, label(e.type)),
-					h("span", { className: "dshp-hist-meta", title: title }, bits.join(" · ") || "—"),
+					h("span", { className: "dshp-hist-meta", title: title },
+							h("span", { className: "dshp-hist-sum" }, bits.join(" · ") || "—"),
+							e.duration_ms ? h("span", { className: "dshp-hist-dur-m" }, " · " + dur(e.duration_ms)) : null,
+						),
+						e.duration_ms ? h("span", { className: "dshp-hist-dur" }, dur(e.duration_ms)) : h("span", { className: "dshp-hist-dur" }, "—"),
 				);
 			})) : h("p", { className: "dshp-hist-empty" },
 				h("b", null, t("hist.emptyTitle")),
 				" " + t("hist.emptyHint"),
 			);
-			return h("div", { className: "dshp-maint" }, head, body);
+			return h("div", { className: "dshp-maint" }, head, body, foot);
 		}
 		function PurgifySection() {
 			const t = useT();
@@ -2410,6 +2440,7 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 						})
 						.finally(() => {
 							if (ticket === actionTicket.current) setPatchBusy(false);
+							notifyHistoryChanged();
 						});
 				};
 				run();

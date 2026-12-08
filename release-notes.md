@@ -1,3 +1,17 @@
+# 1.2.18
+
+## 中文
+
+- **操作留痕面板继续打磨**：应用/回退走 raw fetch 时也会在动作结束后刷新；失败行加 2px 赭红左规线，耗时独立成右对齐等宽列，表头显示「失败 N」，底部补「只记动作与结果」说明；移动端补 10px 内缩，红线不再压住时间，耗时回填到行内。
+- **稳健性**：历史读取加请求序号，连续动作时旧响应不会覆盖新结果；失败 id 的 `title` 最多展开 5 个，避免超长提示。
+- **修复**：上一轮收 CSS 时漏掉 `.dshp-hist-sum/.dshp-hist-dur` 基础规则，耗时列会回退成裸文本；已补回并保持 CSS 409/409 平衡。
+
+## English
+
+- **History panel polish**: actions using raw `fetch` now refresh the log when they finish; failed rows get a 2px ochre-red left rule, duration becomes its own right-aligned tabular column, the header shows "Failed N", and a footer explains what is kept. Mobile gets 10px inset so the rule no longer touches the timestamp, with duration folded back inline.
+- **Robustness**: history reads carry a request sequence so an older response cannot overwrite a newer one; failed-id `title` is capped at five entries to avoid enormous tooltips.
+- **Fix**: the last CSS cleanup dropped the base `.dshp-hist-sum/.dshp-hist-dur` rules, which would have reverted the duration column to raw text; restored, with CSS at 409/409 balance.
+
 # 1.2.17
 
 ## 中文
