@@ -82,7 +82,13 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 					throw new Error("Cannot reach the API. Make sure dsh is still running, then press Ctrl+F5");
 				}
 				throw e;
-			} finally { clearTimeout(timer); }
+			} finally {
+					clearTimeout(timer);
+					const method = String((init && init.method) || "GET").toUpperCase();
+					if (method !== "GET") {
+						try { window.dispatchEvent(new Event("dsh-purge:history")); } catch { /* noop */ }
+					}
+				}
 		}
 
 		function promptBoxEmpty(text) {
@@ -205,7 +211,8 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"gauge.skipped": "跳过 {n}",
 			"gauge.display": "显示行 {a} / {d}",
 			"snap.title": "维护 · 快照代际",
-			"snap.meta": "{n} 代 · {size} / 上限 2 GB",
+			"snap.meta": "{n} 代 · {size} / 上限 {cap}",
+			"snap.cap": "上限 {cap}",
 			"snap.current": "当前",
 			"snap.ok": "完整",
 			"snap.bad": "校验失败",
@@ -213,9 +220,26 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"snap.busy": "回滚中",
 			"snap.confirm": "回滚到 {id}？会先把当前状态再留一代，回滚本身也可撤销。",
 			"snap.restored": "已回滚 {n} 个文件，重启后生效",
-			"snap.empty": "还没有快照，应用一次就会生成",
-			"snap.note": "保留 5 代 / 2 GB，超出滚动删最旧；重启后生效",
-			"snap.loading": "读取快照…",
+			"snap.note": "保留 {keep} 代 / 上限 {cap}，超出滚动删最旧；重启后生效",
+			"snap.files": "{n} 个文件",
+			"snap.emptyTitle": "还没有快照",
+			"snap.emptyHint": "点一次「应用补丁」生成第一代；之后每次写盘前都会先留一份。",
+			"snap.retry": "重新读取",
+			"snap.errorTitle": "快照目录读不出来",
+			"snap.confirmBtn": "确认回滚",
+			"hist.title": "维护 · 操作留痕",
+			"hist.meta": "最近 {n} 次",
+			"hist.reading": "读取中…",
+			"hist.emptyTitle": "还没有操作记录",
+			"hist.emptyHint": "应用、回退或卸载一次后，这里会留下时间、版本和结果。",
+			"hist.error": "操作记录读取失败",
+			"hist.retry": "重试",
+			"hist.apply": "应用",
+			"hist.revert": "回退",
+			"hist.uninstall": "卸载",
+			"hist.update": "更新",
+			"hist.restore": "回滚",
+			"hist.fail": "失败 {ids}",
 			"compat.located": "已定位",
 			"compat.kernel-only": "仅内核校验",
 			"compat.unsupported": "未适配",
@@ -607,7 +631,8 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"gauge.skipped": "skipped {n}",
 			"gauge.display": "display rows {a} / {d}",
 			"snap.title": "Maintenance · snapshots",
-			"snap.meta": "{n} generations · {size} / 2 GB cap",
+			"snap.meta": "{n} generations · {size} / {cap} cap",
+			"snap.cap": "{cap} cap",
 			"snap.current": "current",
 			"snap.ok": "verified",
 			"snap.bad": "verify failed",
@@ -615,9 +640,26 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"snap.busy": "Restoring",
 			"snap.confirm": "Restore {id}? The current state will be snapshotted first.",
 			"snap.restored": "Restored {n} files. Restart to take effect.",
-			"snap.empty": "No snapshots yet. Apply once to create the first.",
-			"snap.note": "Keep 5 generations / 2 GB, oldest pruned first. Restart to take effect.",
-			"snap.loading": "Reading snapshots…",
+			"snap.note": "Keep {keep} generations / {cap} cap, oldest pruned first. Restart to take effect.",
+			"snap.files": "{n} files",
+			"snap.emptyTitle": "No snapshots yet",
+			"snap.emptyHint": "Apply once to create the first generation; every write keeps one from then on.",
+			"snap.retry": "Retry",
+			"snap.errorTitle": "Snapshot directory unreadable",
+			"snap.confirmBtn": "Confirm restore",
+			"hist.title": "Maintenance · history",
+			"hist.meta": "Last {n}",
+			"hist.reading": "Reading…",
+			"hist.emptyTitle": "No history yet",
+			"hist.emptyHint": "Apply, revert, or uninstall once and the time, version, and result will be kept here.",
+			"hist.error": "Could not read history",
+			"hist.retry": "Retry",
+			"hist.apply": "Apply",
+			"hist.revert": "Revert",
+			"hist.uninstall": "Uninstall",
+			"hist.update": "Update",
+			"hist.restore": "Restore",
+			"hist.fail": "Failed {ids}",
 			"compat.located": "Located",
 			"compat.kernel-only": "Kernel-only",
 			"compat.unsupported": "Unsupported",
@@ -942,7 +984,7 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 .dshp-root[data-theme="dusk"]{color-scheme:dark;--dshp-paper:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#1c1e24) 42%,transparent);--dshp-ink:var(--dsw-alias-label-primary,#f4f1ea);--dshp-mute:color-mix(in srgb,var(--dsw-alias-label-primary,#f4f1ea) 78%,var(--dsw-alias-label-secondary,#c9c3b8));--dshp-line:color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 32%,transparent);--dshp-ok:#8fd0a8;--dshp-warn:#e4c48a;--dshp-bad:#f0b4b4;--dshp-hi:color-mix(in srgb,#fff 10%,transparent)}
 .dshp-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .dshp-switch{display:inline-flex;border:1px solid var(--dshp-line);border-radius:999px;overflow:hidden;background:var(--dshp-paper)}
-.dshp-switch button{appearance:none;border:0;background:transparent;color:var(--dshp-mute);font:12px/1 var(--dshp-sans);padding:8px 12px;cursor:pointer}
+.dshp-switch button{appearance:none;border:0;background:transparent;color:var(--dshp-mute);font-family:var(--dshp-sans,inherit);font-size:12px;line-height:1;padding:8px 12px;cursor:pointer}
 .dshp-switch button.is-on{background:var(--dshp-accent-soft);color:var(--dshp-ink)}
 .dshp-switch button:focus-visible{outline:2px solid var(--dshp-accent);outline-offset:-2px}
 .dshp-panel,.dshp-metric,.dshp-group,.dshp-ask,.dshp-modal,.dshp-rulelist,.dshp-active,.dshp-switch,.dshp-editor,.dshp-cwd-list,.dshp-create{border:1px solid var(--dshp-line);background:var(--dshp-paper);backdrop-filter:var(--dshp-glass);-webkit-backdrop-filter:var(--dshp-glass);box-shadow:inset 0 1px 0 var(--dshp-hi)}
@@ -1245,8 +1287,8 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 .dshp-dock-body .rt-rep-http,.dshp-dock-body pre{background:var(--rt-well)!important;color:var(--dshp-ink)!important;border:1px solid var(--dshp-line)!important}
 
 /* ===== v3 · 纸与线适配层（2026-12-06）：只改观感，不动布局与交互 ===== */
-.dshp-root{--dshp-serif:"Source Han Serif SC","Noto Serif SC","Songti SC",Georgia,serif;--dshp-paper:#faf7f0;--dshp-ink:#17150f;--dshp-mute:#6c665a;--dshp-line:#e1dbcb;--dshp-line-strong:#c7c0ae;--dshp-fill:#efeade;--dshp-accent:#196b5d;--dshp-accent-soft:#e3eee8;--dshp-accent-2:#9e4b2e;--dshp-tint-2:#f4e6de;--dshp-ok:#4a6b3a;--dshp-warn:#8a6412;--dshp-bad:#a32a1e;--dshp-danger:#a32a1e;--dshp-hi:transparent;--dshp-glass:none;max-width:1000px;gap:20px;padding:0;border-radius:0}
-.dshp-root[data-theme="dusk"]{--dshp-paper:#1b1814;--dshp-ink:#ede7d8;--dshp-mute:#918a79;--dshp-line:#2d2922;--dshp-line-strong:#443e34;--dshp-fill:#262219;--dshp-accent:#4fb09b;--dshp-accent-soft:#1c332d;--dshp-accent-2:#c67e59;--dshp-tint-2:#35251e;--dshp-ok:#9bb884;--dshp-warn:#c9a54f;--dshp-bad:#d96a5e;--dshp-danger:#d96a5e;--dshp-hi:transparent}
+.dshp-root{--dshp-serif:"Source Han Serif SC","Noto Serif SC","Songti SC",Georgia,serif;--dshp-paper:#faf7f0;--dshp-ink:#17150f;--dshp-mute:#6c665a;--dshp-line:#e1dbcb;--dshp-line-strong:#c7c0ae;--dshp-fill:#efeade;--dshp-accent:#196b5d;--dshp-accent-soft:#e3eee8;--dshp-accent-2:#9e4b2e;--dshp-accent-3:#2e4c66;--dshp-tint-2:#f4e6de;--dshp-ok:#4a6b3a;--dshp-warn:#8a6412;--dshp-bad:#a32a1e;--dshp-danger:#a32a1e;--dshp-hi:transparent;--dshp-glass:none;max-width:1000px;gap:20px;padding:0;border-radius:0}
+.dshp-root[data-theme="dusk"]{--dshp-paper:#1b1814;--dshp-ink:#ede7d8;--dshp-mute:#918a79;--dshp-line:#2d2922;--dshp-line-strong:#443e34;--dshp-fill:#262219;--dshp-accent:#4fb09b;--dshp-accent-soft:#1c332d;--dshp-accent-2:#c67e59;--dshp-accent-3:#7e9cb8;--dshp-tint-2:#35251e;--dshp-ok:#9bb884;--dshp-warn:#c9a54f;--dshp-bad:#d96a5e;--dshp-danger:#d96a5e;--dshp-hi:transparent}
 .dshp-panel,.dshp-metric,.dshp-group,.dshp-ask,.dshp-modal,.dshp-rulelist,.dshp-active,.dshp-switch,.dshp-editor,.dshp-cwd-list,.dshp-create{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
 .dshp-panel{padding:20px;border-radius:8px;border-color:var(--dshp-line);background:var(--dshp-paper)}
 .dshp-head{margin-bottom:14px}
@@ -1285,16 +1327,53 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 .dshp-maint-h h4{margin:0;font-size:13px;font-weight:600}
 .dshp-maint-meta{font:400 11px/1 var(--dshp-mono);color:var(--dshp-mute);font-variant-numeric:tabular-nums}
 .dshp-snaps{list-style:none;margin:0;padding:0;border-top:1px solid var(--dshp-line)}
-.dshp-snap-row{display:grid;grid-template-columns:240px minmax(0,1fr) 84px 92px;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--dshp-line)}
-.dshp-snap-id{font:400 12px/1.5 var(--dshp-mono);color:var(--dshp-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dshp-snap-meta{font-size:11px;color:var(--dshp-mute);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dshp-tag{display:inline-block;margin-left:8px;padding:1px 5px;border:1px solid currentColor;color:var(--dshp-accent);font:500 11px/1.2 var(--dshp-sans);vertical-align:1px}
-.dshp-st{font:500 12px/1.4 var(--dshp-sans)}
-.dshp-st.is-ok{color:var(--dshp-ok)}
-.dshp-st.is-bad{color:var(--dshp-bad)}
+.dshp-snap-row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto 96px;align-items:center;gap:14px;padding:10px 0 10px 10px;border-bottom:1px solid var(--dshp-line)}
+.dshp-snap-row:first-child:not(.is-skel){box-shadow:inset 2px 0 0 var(--dshp-accent)}
+.dshp-snap-row.is-bad:first-child:not(.is-skel){box-shadow:inset 2px 0 0 var(--dshp-bad)}
+.dshp-snap-row:last-child{border-bottom:0}
+.dshp-snap-row.is-bad .dshp-snap-id{color:var(--dshp-bad)}
+.dshp-snap-id{display:flex;align-items:center;gap:8px;min-width:0;font:500 12px/1.5 var(--dshp-mono);color:var(--dshp-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dshp-snap-meta{font-family:var(--dshp-sans,inherit);font-size:11px;font-weight:400;line-height:1.5;color:var(--dshp-mute);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dshp-tag{display:inline-block;flex:0 0 auto;margin-left:0;padding:1px 5px;border:1px solid currentColor;color:var(--dshp-accent);font-family:var(--dshp-sans,inherit);font-size:10px;font-weight:500;line-height:1.3;letter-spacing:.02em}
+.dshp-st{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid var(--dshp-line-strong);background:transparent;font:500 11px/1.2 var(--dshp-mono);letter-spacing:.04em;white-space:nowrap}
+.dshp-st::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.dshp-st.is-ok{color:var(--dshp-ok);border-color:color-mix(in srgb,var(--dshp-ok) 46%,var(--dshp-line));background:color-mix(in srgb,var(--dshp-ok) 10%,transparent)}
+.dshp-st.is-bad{color:var(--dshp-bad);border-color:color-mix(in srgb,var(--dshp-bad) 52%,var(--dshp-line));background:color-mix(in srgb,var(--dshp-bad) 10%,transparent)}
 .dshp-snap-act{text-align:right}
+.dshp-snap-act .dshp-btn.is-confirm{border-color:var(--dshp-accent-2);background:var(--dshp-tint-2);color:var(--dshp-accent-2)}
+.dshp-snap-act .dshp-btn:disabled{background:transparent}
+.dshp-snap-empty{padding:16px 14px;border:1px solid var(--dshp-line);background:var(--dshp-fill)}
+.dshp-snap-empty b{display:block;font:600 13px/1.4 var(--dshp-serif);color:var(--dshp-ink)}
+.dshp-snap-empty span{display:block;margin-top:4px;font-size:11px;line-height:1.6;color:var(--dshp-mute)}
+.dshp-snap-empty.is-bad{border-left:2px solid var(--dshp-danger);background:var(--dshp-tint-2)}
+.dshp-snap-empty.is-bad b{color:var(--dshp-bad)}
+.dshp-snap-ops{margin-top:10px;text-align:right}
+.dshp-snap-notice{margin:10px 0 0;padding:8px 10px;border-left:2px solid var(--dshp-ok);background:color-mix(in srgb,var(--dshp-ok) 10%,transparent);font-size:11px;line-height:1.6;color:var(--dshp-ink)}
+.dshp-snap-notice.is-bad{border-left-color:var(--dshp-danger);background:var(--dshp-tint-2)}
 .dshp-maint-note{margin:10px 0 0;font-size:11px;line-height:1.6;color:var(--dshp-mute)}
-@media (max-width:640px){.dshp-snap-row{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}.dshp-snap-meta,.dshp-st{grid-column:1}.dshp-snap-act{grid-column:2;grid-row:1/span 2}}
+.dshp-hist{list-style:none;margin:0;padding:0;border-top:1px solid var(--dshp-line)}
+.dshp-hist-row{display:grid;grid-template-columns:80px 64px minmax(0,1fr);align-items:center;gap:12px;padding:8px 0 8px 10px;border-bottom:1px solid var(--dshp-line)}
+.dshp-hist-row:last-child{border-bottom:0}
+.dshp-hist-time{font:400 10.5px/1.5 var(--dshp-mono);color:var(--dshp-mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dshp-hist-type{justify-self:start;padding:2px 7px;border:1px solid currentColor;font-family:var(--dshp-sans,inherit);font-size:10px;font-weight:500;line-height:1.3;letter-spacing:.03em;white-space:nowrap}
+.dshp-hist-type.is-apply{color:var(--dshp-accent)}
+.dshp-hist-type.is-revert{color:var(--dshp-accent-2)}
+.dshp-hist-type.is-restore{color:var(--dshp-accent-3)}
+.dshp-hist-type.is-update{color:var(--dshp-accent-3)}
+.dshp-hist-type.is-uninstall{color:var(--dshp-bad)}
+.dshp-hist-meta{min-width:0;font-family:var(--dshp-sans,inherit);font-size:11px;font-weight:400;line-height:1.5;color:var(--dshp-mute);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dshp-hist-row.is-bad .dshp-hist-meta{color:var(--dshp-bad)}
+.dshp-hist-empty{margin:2px 0 0;font-size:11px;line-height:1.6;color:var(--dshp-mute)}
+.dshp-hist-empty b{font-weight:600;color:var(--dshp-ink)}
+@media (max-width:640px){
+  .dshp-snap-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"id act" "meta act" "st act";gap:10px;row-gap:4px}
+  .dshp-snap-id{grid-area:id}
+  .dshp-snap-meta{grid-area:meta;white-space:normal}
+  .dshp-st{grid-area:st;justify-self:start;font-size:10px}
+  .dshp-snap-act{grid-area:act;align-self:center}
+  .dshp-hist-row{grid-template-columns:68px 58px minmax(0,1fr);gap:8px;padding-left:0}
+  .dshp-hist-meta{white-space:normal}
+}
 .dshp-ask,.dshp-active,.dshp-rulelist,.dshp-editor,.dshp-cwd-list,.dshp-create,.dshp-switch{border-radius:4px}
 .dshp-gauge{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0 0 14px;padding:6px 10px;border-left:2px solid var(--dshp-accent-2,#9e4b2e);background:var(--dshp-tint-2,#f4e6de);font-size:11px;line-height:1.7;color:var(--dshp-mute)}
 .dshp-gauge-label{font:500 11px/1 var(--dshp-mono);letter-spacing:.02em;color:var(--dshp-accent-2,#9e4b2e)}
@@ -1308,11 +1387,6 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
   .dshp-flow-wire{display:none}
   .dshp-flow-node{min-width:0}
   .dshp-flow-node em{font-size:10px;line-height:1.3;white-space:normal;text-align:center}
-  .dshp-snap-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"id act" "meta act" "st act";row-gap:2px}
-  .dshp-snap-id{grid-area:id}
-  .dshp-snap-meta{grid-area:meta}
-  .dshp-st{grid-area:st;font-size:11px}
-  .dshp-snap-act{grid-area:act;align-self:center}
 }
 `;
 
@@ -1788,18 +1862,34 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 			return node;
 		}
 
-				function SnapshotsSection({ t }) {
+						function SnapshotsSection({ t }) {
 			const [items, setItems] = useState(null);
+			const [caps, setCaps] = useState({ keep: 5, maxBytes: 2 * 1024 * 1024 * 1024 });
 			const [err, setErr] = useState("");
 			const [busy, setBusy] = useState("");
-			const [notice, setNotice] = useState("");
+			const [confirmId, setConfirmId] = useState("");
+			const [notice, setNotice] = useState(null);
+			const confirmTimer = useRef(0);
 			const load = useCallback(() => {
+				setErr("");
 				apiJson("/dsh-purge/snapshots")
-					.then((d) => { setItems(Array.isArray(d && d.items) ? d.items : []); setErr(""); })
+					.then((d) => {
+						setItems(Array.isArray(d && d.items) ? d.items : []);
+						if (d && d.caps) {
+							setCaps({
+								keep: Number(d.caps.keep) || 5,
+								maxBytes: Number(d.caps.maxBytes) || 2 * 1024 * 1024 * 1024,
+							});
+						}
+					})
 					.catch((e) => setErr(String((e && e.message) || e)));
 			}, []);
-			useEffect(() => { load(); }, [load]);
-			const total = (items || []).reduce((n, s) => n + Number(s.bytes || 0), 0);
+			useEffect(() => { load(); return () => clearTimeout(confirmTimer.current); }, [load]);
+			useEffect(() => {
+				if (!confirmId) return undefined;
+				confirmTimer.current = setTimeout(() => setConfirmId(""), 4000);
+				return () => clearTimeout(confirmTimer.current);
+			}, [confirmId]);
 			const size = (n) => {
 				const b = Number(n) || 0;
 				if (b >= 1073741824) return (b / 1073741824).toFixed(1).replace(/\.0$/, "") + " GB";
@@ -1807,49 +1897,169 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 				if (b >= 1024) return Math.round(b / 1024) + " KB";
 				return b + " B";
 			};
+			const fmtTime = (iso) => {
+				const d = new Date(iso);
+				if (!iso || Number.isNaN(d.getTime())) return "";
+				const p = (v) => String(v).padStart(2, "0");
+				return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+			};
+			const total = (items || []).reduce((n, s) => n + Number(s.bytes || 0), 0);
 			const restore = async (id) => {
-				if (!window.confirm(t("snap.confirm").replace("{id}", id))) return;
+				if (confirmId !== id) { setConfirmId(id); setNotice(null); return; }
+				setConfirmId("");
 				setBusy(id);
-				setNotice("");
+				setNotice(null);
 				try {
 					const d = await apiJson("/dsh-purge/snapshots/restore", {
 						method: "POST",
 						headers: { "content-type": "application/json" },
 						body: JSON.stringify({ id }),
 					});
-					setNotice(t("snap.restored").replace("{n}", String((d && d.restored ? d.restored.length : 0))));
+					setNotice({ kind: "ok", text: t("snap.restored").replace("{n}", String(d && d.restored ? d.restored.length : 0)) });
 					load();
 				} catch (e) {
-					setNotice(String((e && e.message) || e));
+					setNotice({ kind: "bad", text: String((e && e.message) || e) });
 				} finally {
 					setBusy("");
 				}
 			};
-			if (err) return h("p", { className: "dshp-hint", style: { margin: "12px 0 0", fontSize: 12, color: "var(--dshp-bad)" } }, err);
-			if (!items) return h("p", { className: "dshp-hint", style: { margin: "12px 0 0", fontSize: 12, color: "var(--dshp-mute)" } }, t("snap.loading"));
-			return h("div", { className: "dshp-maint" },
-				h("div", { className: "dshp-maint-h" },
-					h("h4", null, t("snap.title")),
-					h("span", { className: "dshp-maint-meta" }, t("snap.meta").replace("{n}", String(items.length)).replace("{size}", size(total))),
-				),
-				items.length ? h("ol", { className: "dshp-snaps" }, items.map((s, i) => h("li", { key: s.id, className: "dshp-snap-row" },
-					h("span", { className: "dshp-snap-id" }, s.id, i === 0 ? h("span", { className: "dshp-tag" }, t("snap.current")) : null),
-					h("span", { className: "dshp-snap-meta" }, (s.reason || "—") + " · " + size(s.bytes)),
-					h("span", { className: "dshp-st " + (s.verified ? "is-ok" : "is-bad") }, s.verified ? t("snap.ok") : t("snap.bad")),
-					h("span", { className: "dshp-snap-act" },
-						h("button", {
-							type: "button",
-							className: "dshp-btn dshp-btn-ghost dshp-btn-tiny",
-							disabled: i === 0 || !s.verified || Boolean(busy),
-							onClick: () => restore(s.id),
-						}, busy === s.id ? t("snap.busy") : t("snap.restore")),
-					),
-				))) : h("p", { className: "dshp-maint-note" }, t("snap.empty")),
-				h("p", { className: "dshp-maint-note" }, t("snap.note")),
-				notice ? h("p", { className: "dshp-maint-note", style: { color: "var(--dshp-ink)" } }, notice) : null,
+			const head = h("div", { className: "dshp-maint-h" },
+				h("h4", null, t("snap.title")),
+				h("span", { className: "dshp-maint-meta" }, items
+					? t("snap.meta")
+						.replace("{n}", String(items.length))
+						.replace("{size}", size(total))
+						.replace("{cap}", size(caps.maxBytes))
+					: t("snap.cap").replace("{cap}", size(caps.maxBytes))),
 			);
+			const foot = h("p", { className: "dshp-maint-note" }, t("snap.note")
+				.replace("{keep}", String(caps.keep))
+				.replace("{cap}", size(caps.maxBytes)));
+			const noticeNode = notice ? h("p", {
+				className: "dshp-snap-notice" + (notice.kind === "bad" ? " is-bad" : ""),
+				role: "status",
+			}, notice.text) : null;
+			if (err) {
+				return h("div", { className: "dshp-maint" }, head,
+					h("div", { className: "dshp-snap-empty is-bad" },
+						h("b", null, t("snap.errorTitle")),
+						h("span", null, err),
+					),
+					h("div", { className: "dshp-snap-ops" },
+						h("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-tiny", onClick: load }, t("snap.retry")),
+					),
+					foot);
+			}
+			if (!items) {
+				return h("div", { className: "dshp-maint", "aria-busy": "true" }, head,
+					h("ol", { className: "dshp-snaps" }, [0, 1].map((i) => h("li", { key: i, className: "dshp-snap-row is-skel" },
+						h("span", { className: "dshp-skel", style: { width: "58%" } }),
+						h("span", { className: "dshp-skel", style: { width: "42%" } }),
+						h("span", { className: "dshp-skel", style: { width: "52px" } }),
+					))),
+					foot);
+			}
+			const body = items.length ? h("ol", { className: "dshp-snaps" }, items.map((s, i) => h("li", {
+				key: s.id,
+				className: "dshp-snap-row" + (s.verified ? "" : " is-bad"),
+			},
+				h("span", { className: "dshp-snap-id", title: s.id }, s.id,
+					i === 0 ? h("span", { className: "dshp-tag" }, t("snap.current")) : null),
+				h("span", { className: "dshp-snap-meta", title: [fmtTime(s.createdAt), s.reason].filter(Boolean).join(" · ") },
+					[s.reason || "—", s.fileCount ? t("snap.files").replace("{n}", String(s.fileCount)) : "", size(s.bytes)].filter(Boolean).join(" · ")),
+				h("span", { className: "dshp-st " + (s.verified ? "is-ok" : "is-bad"), title: s.verified ? "" : (s.verifyReason || "") },
+					s.verified ? t("snap.ok") : t("snap.bad")),
+				h("span", { className: "dshp-snap-act" },
+					h("button", {
+						type: "button",
+						className: "dshp-btn dshp-btn-ghost dshp-btn-tiny" + (confirmId === s.id ? " is-confirm" : ""),
+						disabled: i === 0 || !s.verified || Boolean(busy),
+						"aria-label": t("snap.restore") + " " + s.id,
+						title: i === 0 ? "" : !s.verified ? t("snap.bad") : t("snap.confirm").replace("{id}", s.id),
+						onClick: () => restore(s.id),
+					}, busy === s.id ? t("snap.busy") : confirmId === s.id ? t("snap.confirmBtn") : t("snap.restore")),
+				),
+			))) : h("div", { className: "dshp-snap-empty" },
+				h("b", null, t("snap.emptyTitle")),
+				h("span", null, t("snap.emptyHint")),
+			);
+			return h("div", { className: "dshp-maint" }, head, noticeNode, body, foot);
 		}
-function PurgifySection() {
+		function HistorySection({ t }) {
+			const [items, setItems] = useState(null);
+			const [err, setErr] = useState("");
+			const load = useCallback(() => {
+				setErr("");
+				apiJson("/dsh-purge/history?limit=10")
+					.then((d) => setItems(Array.isArray(d && d.items) ? d.items : []))
+					.catch((e) => setErr(String((e && e.message) || e)));
+			}, []);
+			useEffect(() => { load(); }, [load]);
+			useEffect(() => {
+				const on = () => load();
+				window.addEventListener("dsh-purge:history", on);
+				return () => window.removeEventListener("dsh-purge:history", on);
+			}, [load]);
+			const p2 = (v) => String(v).padStart(2, "0");
+			const stamp = (iso, withYear) => {
+				const d = new Date(iso);
+				if (!iso || Number.isNaN(d.getTime())) return "—";
+				return (withYear ? d.getFullYear() + "-" : "") + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes());
+			};
+			const dur = (ms) => {
+				const n = Number(ms) || 0;
+				return n >= 1000 ? (n / 1000).toFixed(1) + "s" : Math.round(n) + "ms";
+			};
+			const label = (type) => {
+				const key = "hist." + type;
+				const v = t(key);
+				return v === key ? type : v;
+			};
+			const head = h("div", { className: "dshp-maint-h" },
+				h("h4", null, t("hist.title")),
+				h("span", { className: "dshp-maint-meta" }, items ? t("hist.meta").replace("{n}", String(items.length)) : t("hist.reading")),
+			);
+			if (err) {
+				return h("div", { className: "dshp-maint" }, head,
+					h("div", { className: "dshp-snap-empty is-bad" },
+						h("b", null, t("hist.error")),
+						h("span", null, err),
+					),
+					h("div", { className: "dshp-snap-ops" },
+						h("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-tiny", onClick: load }, t("hist.retry")),
+					),
+				);
+			}
+			if (!items) {
+				return h("div", { className: "dshp-maint", "aria-busy": "true" }, head,
+					h("ol", { className: "dshp-hist" }, [0, 1].map((i) => h("li", { key: i, className: "dshp-hist-row is-skel" },
+						h("span", { className: "dshp-skel", style: { width: "70%" } }),
+						h("span", { className: "dshp-skel", style: { width: "48px" } }),
+						h("span", { className: "dshp-skel", style: { width: "56%" } }),
+					))),
+				);
+			}
+			const body = items.length ? h("ol", { className: "dshp-hist" }, items.map((e) => {
+				const failed = Array.isArray(e.failed) ? e.failed : [];
+				const bits = [];
+				if (e.version) bits.push("v" + e.version);
+				if (Number(e.applied) || Number(e.total)) bits.push((Number(e.applied) || 0) + "/" + (Number(e.total) || 0));
+				if (e.type === "update" && e.note) bits.push(e.note);
+				if (failed.length) bits.push(t("hist.fail").replace("{ids}", failed.slice(0, 2).join(", ") + (failed.length > 2 ? "…" : "")));
+				if (Number(e.duration_ms)) bits.push(dur(e.duration_ms));
+				const title = [stamp(e.at, true), failed.length ? failed.join(", ") : "", e.type === "update" ? "" : e.note].filter(Boolean).join(" · ");
+				return h("li", { key: e.at + "-" + e.type + "-" + failed.length, className: "dshp-hist-row" + (e.ok === false ? " is-bad" : "") },
+					h("span", { className: "dshp-hist-time", title: stamp(e.at, true) }, stamp(e.at, false)),
+					h("span", { className: "dshp-hist-type is-" + String(e.type || "unknown") }, label(e.type)),
+					h("span", { className: "dshp-hist-meta", title: title }, bits.join(" · ") || "—"),
+				);
+			})) : h("p", { className: "dshp-hist-empty" },
+				h("b", null, t("hist.emptyTitle")),
+				" " + t("hist.emptyHint"),
+			);
+			return h("div", { className: "dshp-maint" }, head, body);
+		}
+		function PurgifySection() {
 			const t = useT();
 			const tRef = useRef(t);
 			tRef.current = t;
@@ -2528,6 +2738,7 @@ function PurgifySection() {
 				}) : null,
 				// h(ContinueRetrySection, null),
 				h(SnapshotsSection, { t: t }),
+				h(HistorySection, { t: t }),
 				h("div", { className: "dshp-sub" },
 					h("h4", null, t("override.title")),
 					h("div", { className: "dshp-row", style: { margin: 0 } },

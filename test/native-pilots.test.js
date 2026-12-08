@@ -46,7 +46,12 @@ test("开关开时只跳过 #22/#63，#9 仍走补丁", () => {
 });
 
 test("revert 清单不受开关影响：ALL_PATCHES 仍含全部试点", () => {
-  assert.equal(ALL_PATCHES.length, 82);
+  // 原来这里写死 82，加了 #89 之后就成了假话——死数字要么有东西盯着，要么换成有语义的断言。
+  // 语义是「全量清单只增不减，且没有重复 id」：数量下滑说明清单被裁剪（revert 会漏），重复 id 说明合并出错。
+  const FLOOR = 82; // 2026-12-05 的历史下限，只允许往后加
+  assert.ok(ALL_PATCHES.length >= FLOOR, `全量清单缩水：${ALL_PATCHES.length} < ${FLOOR}`);
+  const ids = ALL_PATCHES.map((p) => p.id);
+  assert.equal(new Set(ids).size, ids.length, "全量清单里出现重复 id");
   for (const id of [...NATIVE_PILOT_IDS, 9]) {
     assert.ok(ALL_PATCHES.some((p) => p.id === id), `#${id} 不能从全量清单里消失`);
   }
