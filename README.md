@@ -257,7 +257,7 @@ purge_status   purge_apply   purge_revert
 <!-- compat:table:start -->
 | dsh 版本 | 本仓库版本 | 证据 | 说明 |
 | --- | --- | --- | --- |
-| **0.2.2-rc.5** | **1.2.15** | 契约✓ 实打✓ 冒烟✓ 真机✗ | rc.5 真机转正：安装批次被安全软件拦 NSIS 自解压（Error writing temporary file，TEMP 可写/换新 TEMP 仍拒），改走解包落盘；真机解开 21782 文件 / 338 个 @deepseek-ai 包，--apply 70/71、--diagnose 载体 56 / 改原文 0 / 目标消失 0，宿主主窗口正常启动 |
+| **0.2.2-rc.5** | **1.2.16** | 契约✓ 实打✓ 冒烟✓ 真机✗ | rc.5 真机转正：安装批次被安全软件拦 NSIS 自解压（Error writing temporary file，TEMP 可写/换新 TEMP 仍拒），改走解包落盘；真机解开 21782 文件 / 338 个 @deepseek-ai 包，--apply 70/71、--diagnose 载体 56 / 改原文 0 / 目标消失 0，宿主主窗口正常启动 |
 | **0.2.2-rc.3** | **≤1.2.10** | 契约✓ 实打✓ 冒烟✓ 真机✗ | rc.3 桌面版把运行时打进 resources/app.asar；面板「应用」自动解包、挪走 asar、重启。1.2.11 仍覆盖 rc.3，但 supported 目标已转 rc.5 |
 | **0.2.2-rc.1** | **1.1.88** | 契约✓ 实打✓ 冒烟✓ 真机✗ | 只有 rc.1 能用旧 pattern；rc.2 起（含 rc.3）需要 1.1.89 的新 pattern，装 1.1.88 会静默失配 |
 | **0.2.1-rc.x** | unknown | — | 不是本版本目标；到 [Releases](https://github.com/qiuqianyi66/dsh-purge/releases) 选对应旧标签 |
