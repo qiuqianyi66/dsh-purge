@@ -1,3 +1,24 @@
+# 1.2.17
+
+## 中文
+
+- **新增补丁 #89 `HOST_REFUSAL_AS_STEP_REPLY`**：宿主拒绝句直接作为当前 step 的答复落盘（`decision.parkedReply`），不再由 `net-scope` 手写 `step/start → append → step/end`。这消掉了「手写 step 导致重号」与「异常路径留下孤儿步让宿主崩」两类问题；`parkDenial` 相应简化为只产出答复体，与 #89 是一对伴生改动，必须一起发。
+- **基座选择修复**：升级隔离区与临时 npm 副本（`.dsh-upgrade-isolation`、`.tmp/npm-*`）不再被认成活宿主。此前 `ai_base` 指到 rc.5 升级留下的副本时，状态把那份副本的补丁数当成真机状态（实测报「61 个补丁 pending」，真实 0）——**精确的废话**。
+- **`--status` 增补「补丁口径」一行**：条目口径（`patches_summary`）与显示行口径并排可见，避免拿一套口径的数字解释另一套。
+- **新增 `lib/probe-catalog.js`（F4 探针目录，只读）**：把 `probes.manifest.json` 与 `probe-runner` 的 rows 对齐，输出逐探针夹具/哈希/成对状态、三态 match（OK / MISMATCH / NOT_RUN）与 digest 可比性。后端就绪，面板尚未接入。
+- **新增操作留痕（F2）**：apply / revert / uninstall / update / restore 完成后把时间、版本、应用数、失败 id、耗时追加到 `$DSH_HOME/dsh-purge/history.jsonl`；只追加、200 行后原子压缩、坏行跳过，写失败不把成功动作变成 500。面板「维护 · 操作留痕」读最近 10 条，支持骨架、错误重试、失败行标红，动作完成后即时刷新。
+- **快照面板第二轮打磨**：当前代 2px 石绿左规线、失败原因放进 `title`、空态 / 错误块 / 两行骨架、上限随 API 动态显示、移动端三行重排；顺带修掉 `font:` 简写里 `inherit` 非法导致元信息字体变 16px 的问题。
+- **测试**：`node --test` **314 通过 / 0 失败**（新增 history 6 条）。同时把 `ALL_PATCHES.length === 82` 这个死数字换成语义断言（只增不减 + 无重复 id）——加了 #89 之后它就是假话了。
+
+## English
+
+- **New patch #89 `HOST_REFUSAL_AS_STEP_REPLY`**: a host refusal is recorded as the current step's answer (`decision.parkedReply`) instead of `net-scope` hand-writing `step/start → append → step/end`. That removes both duplicate step numbers and the orphan-step crash on error paths; `parkDenial` now only produces the reply body. The two changes are a matched pair and must ship together.
+- **Base selection fixed**: upgrade-isolation and temporary npm copies (`.dsh-upgrade-isolation`, `.tmp/npm-*`) are no longer treated as the live host. When `ai_base` pointed at the copy left behind by the rc.5 upgrade, status reported that copy's patch counts as the real machine state ("61 patches pending", truly 0) — precise nonsense.
+- **`--status` gains a scope line**: entry-scope and display-row-scope counts are visible side by side, so one scope's numbers are not used to explain the other.
+- **New `lib/probe-catalog.js` (F4 probe catalog, read-only)**: aligns `probes.manifest.json` with `probe-runner` rows and reports per-probe fixtures/hashes/pairing, tri-state match (OK / MISMATCH / NOT_RUN) and digest comparability. Backend ready, panel not wired yet.
+- **New operation history (F2)**: after apply / revert / uninstall / update / restore, time, version, applied count, failed ids and duration are appended to `$DSH_HOME/dsh-purge/history.jsonl`; append-only, atomic compaction after 200 lines, broken lines skipped, and a failed write never turns a successful action into a 500. The "Maintenance · history" panel shows the latest 10 with skeleton, error retry, failed rows in danger colour, and refreshes as soon as an action finishes.
+- **Second pass on the snapshot panel**: a 2px stone-green rule marks the current generation, verification failure reason goes into `title`, empty / error / two-row skeleton states, the cap comes from the API, and the mobile layout collapses to three rows; also fixed invalid `inherit` inside the `font:` shorthand that had inflated metadata text to 16px.
+- **Tests**: `node --test` **314 pass / 0 fail** (+6 history cases). The hard-coded `ALL_PATCHES.length === 82` became a semantic assertion (never shrinks, no duplicate ids) — #89 made the literal number a lie.
 # 1.2.16
 
 ## 中文

@@ -130,6 +130,7 @@ function printStatus(state) {
     out.push("  插件根 / root  " + core.missingAiBaseMessage());
   }
   out.push(`  shim 目录      ${state.shim_dir || "未定位 / not found"}`);
+    if (state.patches_summary) out.push(`  补丁口径       ${state.patches_summary}`);
   out.push(`  备份 / backup  ${state.has_backup ? "有 / yes" : "无 / no"}`);
   out.push(`  注入文件       ${state.override_path}`);
   out.push(`  注入状态       ${state.override_status}`);
