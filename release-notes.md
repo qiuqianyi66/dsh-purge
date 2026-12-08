@@ -1,3 +1,13 @@
+# 1.2.20
+
+## 中文
+
+- **超窄屏操作留痕改双行**：≤380px 时时间 / 类型 / 耗时占首行，摘要独占第二行；320px 下不再把版本与失败信息挤成三行，最长 `Uninstall` 标签也不挤列。
+
+## English
+
+- **Two-line history rows on very narrow screens**: at ≤380px, time / type / duration stay on the first line and the summary gets its own row; at 320px the version and failure text no longer cram into three lines, and the longest `Uninstall` label no longer squeezes the meta column.
+
 # 1.2.19
 
 ## 中文

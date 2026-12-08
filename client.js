@@ -1391,6 +1391,14 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
   .dshp-hist-dur-m{display:inline}
   .dshp-hist-failcount{display:none}
 }
+@media (max-width:380px){
+  .dshp-hist-row{grid-template-columns:68px auto minmax(0,1fr);grid-template-areas:"time type dur" "meta meta meta";row-gap:3px}
+  .dshp-hist-time{grid-area:time}
+  .dshp-hist-type{grid-area:type}
+  .dshp-hist-meta{grid-area:meta;display:block;padding-top:1px}
+  .dshp-hist-dur{display:block;grid-area:dur;justify-self:end;margin-left:0}
+  .dshp-hist-dur-m{display:none}
+}
 .dshp-ask,.dshp-active,.dshp-rulelist,.dshp-editor,.dshp-cwd-list,.dshp-create,.dshp-switch{border-radius:4px}
 .dshp-gauge{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0 0 14px;padding:6px 10px;border-left:2px solid var(--dshp-accent-2,#9e4b2e);background:var(--dshp-tint-2,#f4e6de);font-size:11px;line-height:1.7;color:var(--dshp-mute)}
 .dshp-gauge-label{font:500 11px/1 var(--dshp-mono);letter-spacing:.02em;color:var(--dshp-accent-2,#9e4b2e)}
