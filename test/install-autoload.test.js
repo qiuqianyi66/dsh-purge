@@ -483,6 +483,7 @@ test("H1 卸载还原所有宿主，不只 state.ai_base", async () => {
   assert.equal(fs.existsSync(`${a.fp}.dshpurge.bak`), false, "还原后 bak 清掉");
   assert.equal(fs.existsSync(`${b.fp}.dshpurge.bak`), false, "还原后 bak 清掉");
   assert.equal(report.reverted, true, "报告要显示已还原");
+  if (report.patches?.reverted?.length !== 2) { console.error("DEBUG-REVERTED=" + JSON.stringify(report.patches?.reverted, null, 1)); console.error("DEBUG-HOME=" + home); }
   assert.equal(report.patches?.reverted?.length, 2, "两个宿主各记一个还原文件");
   fs.rmSync(home, { recursive: true, force: true });
 });

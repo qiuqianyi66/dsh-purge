@@ -46,7 +46,7 @@ test("开关开时只跳过 #22/#63，#9 仍走补丁", () => {
 });
 
 test("revert 清单不受开关影响：ALL_PATCHES 仍含全部试点", () => {
-  assert.equal(ALL_PATCHES.length, 82);
+  assert.equal(ALL_PATCHES.length, 83);
   for (const id of [...NATIVE_PILOT_IDS, 9]) {
     assert.ok(ALL_PATCHES.some((p) => p.id === id), `#${id} 不能从全量清单里消失`);
   }

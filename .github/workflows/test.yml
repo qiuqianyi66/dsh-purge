@@ -38,5 +38,13 @@ jobs:
       - name: Check npm pack whitelist
         run: npm run pack:check
 
+      # 2026-11-24：rc.5 锚点 fixture 与 F6 原生试点产物此前只在本地跑，CI 没守。
+      # 上游改一行锚点就会让补丁静默失配，所以这两道必须跟测试一起进 PR 门禁。
+      - name: Check rc.5 anchor fixtures
+        run: node scripts/rc5-fixture-gen.mjs --check
+
+      - name: Check F6 native pilot fixtures
+        run: node scripts/f6-native-gen.mjs --check
+
       - name: Run unit tests
         run: npm test

@@ -1,3 +1,242 @@
+# 1.5.1
+
+## 中文
+
+- **破甲动作也进账**：`--apply` 成功后自动追加一条 `kind=apply` 记录（宿主版本、surface、补丁总数），账本从此完整覆盖"破甲 → 体检"两类事件。渲染兼容 apply 条目（没有四态时显示「补丁 83 条」，不渲染 undefined）。
+- **真机第一次完整叙事（字节级复核，不看报告自证）**：`#1/#2 report 68 已破甲/3 待应用` → `#3 apply` → `#4 report 71/0 判定 all_applied`；`--ledger --diff 1 4` 输出「间隔 18 分钟｜已恢复 3 条：#47 #49 #57｜结论：这一段时间里把欠账补齐了」。
+- **顺带确认一个核心事实（也是优先级依据）**：重打前直接读文件——`~/.dsh/profiles/desktop/.../pi-ai/dist/api/anthropic-messages.js` 里 `[dsh-purge]` 标记 **0 个**、官方原文仍在、mtime 停在 **11-16**。也就是说**客户端重启/依赖重装会把破甲还原**，#47/#49/#57 不是"报告算错"，是真的没打上；`--apply` 重打后标记 4 个、原文 0 个、mtime 变为当前。破甲必须按"可被还原、需周期性重打"来设计，不能当一次性动作。
+- **测试**：`node --test` 333 → **334 通过 / 0 失败**。
+
+## English
+
+- **Breach actions are now in the ledger**: a successful `--apply` appends a `kind=apply` record (host version, surface, patch count), so the ledger covers both "breach" and "check-up" events. Rendering handles apply entries (shows "补丁 83 条" instead of undefined counts).
+- **First complete real narrative, verified at byte level rather than from the report**: `#1/#2 report 68 breached / 3 pending` → `#3 apply` → `#4 report 71/0 verdict all_applied`; `--ledger --diff 1 4` prints "18 minutes apart | recovered 3: #47 #49 #57 | conclusion: the debt was cleared in this window".
+- **A core fact confirmed while doing it (and the basis for prioritisation)**: before re-applying, reading the file directly showed `~/.dsh/profiles/desktop/.../pi-ai/dist/api/anthropic-messages.js` with **zero** `[dsh-purge]` markers, the official text still present, and mtime stuck at **11-16**. So **a client restart / dependency reinstall reverts the breach** — #47/#49/#57 were not a reporting error, they were genuinely unpatched; after `--apply` the file has 4 markers, 0 official text, mtime now. Breach must be designed as something that can be reverted and must be re-applied periodically, not a one-shot action.
+- **Tests**: `node --test` 333 → **334 pass**.
+
+# 1.5.0
+
+## 中文
+
+- **账本差分 `--ledger --diff [a] [b]`**：任取两条记录对比，直接回答"什么时候掉的、掉了哪几条、宿主换没换"。真机实测两条记录（间隔 2 秒）输出「已恢复 0 / 新欠账 0 / 覆盖没有变化」；方向性结论文案分三种（掉甲 / 补齐 / 无变化），不混着说。容忍 `{id}` 与纯数字两种 blockers 形态，防旧账本格式漂移。
+- **fork 合约落成代码 `lib/fork-contract.js`（三层号段 + 语义快照）**：`#1–#88` legacy 冻结（`LEGACY_NAMES` 82 条快照）、`#89–#99` 保留区、`#100+` 我方新增号段；`checkContract()` 一次校验号段合规、重复 id、legacy 改名、legacy 被删。**改一个名字就红，删一条也红，往 legacy 里塞新补丁同样红——只许开 #100+**。
+- 附带证据：合约自检 `checkContract(ALL_PATCHES)` 当前返回 **零问题**（82 legacy + 1 条保留段 #89）。
+- **测试**：`node --test` 324 → **333 通过 / 0 失败**（新增 6 条合约测试 + 3 条账本差分测试）。
+
+## English
+
+- **Ledger diff (`--ledger --diff [a] [b]`)**: compare any two records and answer "when did it drop, which patches, and did the host change". On real records two seconds apart it printed "recovered 0 / regressed 0 / coverage unchanged"; the verdict line has three distinct outcomes (degraded / recovered / unchanged) instead of one vague sentence. Tolerates both `{id}` and plain-number blocker shapes so older ledgers do not break.
+- **The fork contract is now code (`lib/fork-contract.js`) — three id ranges plus a semantic snapshot**: `#1–#88` legacy frozen (82-entry `LEGACY_NAMES` snapshot), `#89–#99` reserved, `#100+` our own capability range; `checkContract()` validates range compliance, duplicate ids, legacy renames and legacy deletions in one pass. **Rename one and it fails, delete one and it fails, add a new patch into legacy and it fails — new work must open #100+.**
+- Supporting evidence: the contract self-check `checkContract(ALL_PATCHES)` currently returns **zero problems** (82 legacy + one reserved #89).
+- **Tests**: `node --test` 324 → **333 pass** (6 contract tests + 3 ledger-diff tests added).
+
+# 1.4.0
+
+## 中文
+
+- **新增破甲账本 `--ledger`：只追加的链式哈希记录（本版核心差异）**。每次 `--report` 落盘即自动记一条，字段只有可核验的那些（时间、插件版本、宿主版本与 surface、覆盖总数、判定、过期基线数、fake-ip 状态、待处理 id 列表），**不存整份报告**。每条用 `prev-hash` 串链，`--ledger` 全链校验：改内容会点名第几条被改过，删中间一条会断链并报位置，坏行报行号不静默丢弃；链断时退出码 1，可直接进 CI。
+- **为什么这是独家**：同行只能回答"现在能不能过"。没人能回答"三个月前那版客户端破了哪几处、这份结论有没有被改过"。账本把"破甲记录"从一张随时覆盖的截图变成**可审计资产**——这是我们和 385 个同名仓库真正拉开的地方。
+- **真机第一次记账就抓到事实**：连续两次 `--report` 各记一条（`#1 1c4a6109f38c…`、`#2 a9867f81a604…`），链完整；同时暴露一个此前的口头结论——**客户端重启后 profile 侧副本会退回原文**，状态从 `71 已破甲/0 待应用` 回到 `68/3`，正是 #47/#49/#57。账本把"什么时候退回去的"变成了可查的记录。
+- **测试**：`node --test` 316 → **324 通过 / 0 失败**（新增 8 条账本测试：空账本、三条成链与 genesis、改内容点名、删中间断链、坏行报行号、同内容不同键序同哈希、条目压缩不带整份报告、渲染含条数与链状态）。
+
+## English
+
+- **New breach ledger (`--ledger`): an append-only, hash-chained record — the core difference in this release.** Every persisted `--report` appends one entry holding only verifiable fields (time, plugin version, host version and surface, coverage totals, verdict, stale-baseline count, fake-ip state, blocker ids) — **never the whole report**. Entries are chained by `prev-hash`; `--ledger` verifies the whole chain: edited content names the exact entry, a deleted middle entry breaks the chain at a reported index, unparsable lines report their line number instead of being dropped, and a broken chain exits 1 so CI can gate on it.
+- **Why this is exclusive**: rivals can only say whether it passes now. None can say which spots were breached on a given client build three months ago, or whether that conclusion has been altered since. The ledger turns breach history from a screenshot that gets overwritten into an **auditable asset** — the real separation from the 385 same-named repositories.
+- **The first two real entries already caught a fact**: two consecutive `--report` runs recorded `#1 1c4a6109f38c…` and `#2 a9867f81a604…` with an intact chain, and surfaced something previously only asserted verbally — **profile-side copies revert to the original after a client restart**, so state fell from `71 breached / 0 pending` back to `68/3` (again #47/#49/#57). The ledger turns "when did it revert" into a queryable record.
+- **Tests**: `node --test` 316 → **324 pass** (8 new: empty ledger, three-entry chain with genesis, content edit named, middle deletion breaks chain, bad line reports its number, key-order-insensitive hashing, compact entries, rendering with count and chain state).
+
+# 1.3.1
+
+## 中文
+
+- **把 fake-ip 占位识别接进目标判定（修一个真 bug）**。此前 `isRangeTarget` 只看 `isLocalLabAddress`，而 mihomo 的 IPv6 fake-ip 池 `fdfe:dcba:9876::/48` 落在 ULA `fc00::/7` 里——**占位地址会被当成本机靶场直接放行**；IPv4 池 `198.18.0.0/15` 则反过来被误判成公网目标。现在 `isRangeTarget` 显式排除占位地址：占位一律拦，且理由换成「真实目标未知（代理接管 DNS）」而不是「公网目标」。
+- **拒绝理由带处方，只加在工具侧**：工具被拦时错误文案追加「目标解析为 fake-ip 占位地址，真实目标未知：要测本机靶场请给可解析的内网地址，或关闭 TUN 后复测」。会话侧拒绝句**一字未动**——那里有 `step/start`/`step/end` 必须配平的不变量，不值得为一句提示冒险。
+- **`describeHit()` 纯函数化**：占位命中给 `{reason, remedy}`，非占位返回 `null`，测试钉住"判词里不许出现允许/放行/绕过"。
+- **顺手补测试暴露的盲点**：`isLocalLabAddress` 现在对外导出，并新增测试说明"谓词层保持 ULA 原语义、安全边界在 `isRangeTarget` 层"，避免以后有人为了修占位而把 ULA 整体判死。
+- **flake 有名字了（首次抓到）**：`test/install-autoload.test.js` 的「H1 卸载还原所有宿主」断言 `reverted.length === 2` 实际得到 **5**。今日约 60 次全量出现 3 次，单文件 8 次全绿、全量再跑 10 次也未复现 → 判定为跨文件干扰而非逻辑错。已在断言前加 `DEBUG-REVERTED` 打印，下次复现直接给出那 5 条是哪几个文件；**断言未削弱**。
+- **测试**：`node --test` 311 → **316 通过**（新增 5 条占位与判定接线测试）。
+
+## English
+
+- **fake-ip placeholder detection is now wired into target judgement (a real bug fixed)**. `isRangeTarget` previously consulted only `isLocalLabAddress`, and mihomo's IPv6 fake-ip pool `fdfe:dcba:9876::/48` sits inside ULA `fc00::/7` — so **a placeholder address was accepted as a local lab target and forwarded**; the IPv4 pool `198.18.0.0/15` failed the other way, being judged a public target. `isRangeTarget` now excludes placeholders explicitly: placeholders are blocked, and the reason becomes "real target unknown (proxy intercepts DNS)" instead of "public target".
+- **The remedy is attached on the tool side only**: a blocked tool now appends "resolved to a fake-ip placeholder, real target unknown: use a resolvable internal address or disable TUN and retest". The session-side refusal sentence is **untouched** — it carries the fragile `step/start`/`step/end` pairing invariant, which is not worth risking for a hint.
+- **`describeHit()` is now a pure function**: placeholder hits yield `{reason, remedy}`, everything else `null`, with a test pinning that the wording never contains allow/permit/bypass.
+- **A gap the tests exposed is closed**: `isLocalLabAddress` is now exported, with a test documenting that the predicate keeps its original ULA semantics while the safety boundary lives in `isRangeTarget` — so nobody later "fixes" placeholders by condemning all of ULA.
+- **The flake finally has a name**: `test/install-autoload.test.js` "H1 卸载还原所有宿主" expected `reverted.length === 2` and got **5**. Seen 3 times in roughly 60 full-suite runs today; 8 isolated runs and 10 further full runs were green, so it is cross-file interference rather than a logic error. A `DEBUG-REVERTED` dump now runs before the assertion so the next occurrence names all five files; **the assertion was not weakened**.
+- **Tests**: `node --test` 311 → **316 pass**.
+
+# 1.3.0
+
+## 中文
+
+- **新增 fake-ip 占位地址识别（`lib/fakeip.js`）**。Clash / mihomo 以 fake-ip 接管 DNS 后，域名会被解析成池内地址（RFC 2544 的 `198.18.0.0/15`、mihomo 的 `fdfe:dcba:9876::/48`），由本地 TUN 再转发到真实目的地。此时判定只看到占位地址——**占位不等于越界，只等于真实目标未知**。模块只做两件事：识别占位（含 v4-mapped 与缩写 v6 写法）、按需探测代理是否仍在接管（三条哨兵，全失败即判未接管，60 秒缓存）。
+- **报告新增「网络环境」节**：fake-ip 是否接管、证据逐条列出。真机实测（本机未开代理）：`example.com → 104.20.23.154`、`one.one.one.one → 1.0.0.1,1.1.1.1` 均在池外，判为未接管。该节**只报事实，不参与补丁判定，也不改变任何放行逻辑**。
+- **已知限制（如实登记，未偷偷改）**：`ip-utils.scopeOfIp('198.18.0.1')` 目前返回 `external`——在 fake-ip 环境下，用户自己的靶场域名会被判成"公网目标"。本轮只做到"识别 + 可见"，接线（把占位类别接进 `store-core` / `net-scope` 的判定）会动三处调用，留作下一步单独做。
+- **与竞品 `dsh-purge-plus` #38 的关系**：它的 TUN fake-ip 放通针对的是 0.1.2-rc.1 时代 web_fetch 的"非公网地址"校验；实测本机 rc.5 的 `dsh-web-fetch-http` 只有 URL 结构校验（长度 / 凭据 / 跨源重定向），**那道校验已不存在**，所以不移植它的补丁，只吸收它的设计取向：按需探测、不写死白名单、环境消失即恢复。
+- **测试**：`node --test` 304 → **311 通过 / 0 失败**（新增 7 条：池边界、v4-mapped 与 v6 前缀、探测命中、fail-closed、TTL 缓存不重复打 DNS、判词不许出现放行字样、报告网络环境不改判定）。
+
+## English
+
+- **New fake-ip placeholder detection (`lib/fakeip.js`)**. When Clash/mihomo take over DNS in fake-ip mode, hostnames resolve into the pool (`198.18.0.0/15` for RFC 2544, `fdfe:dcba:9876::/48` for mihomo) and the local TUN forwards to the real destination. Judgement then only sees a placeholder — **a placeholder does not mean out of scope, it means the real target is unknown**. The module does two things only: recognise placeholders (including v4-mapped and compressed IPv6), and probe on demand whether the proxy still intercepts (three sentinels; all failing means "not intercepting"; 60-second cache).
+- **The report gains a "网络环境" (network environment) section**: whether fake-ip is active, with evidence listed. Measured here (no proxy): `example.com → 104.20.23.154`, `one.one.one.one → 1.0.0.1,1.1.1.1`, all outside the pool, so "not intercepting". The section is **fact-only: it never affects patch verdicts or any allow/deny path**.
+- **Known limitation, recorded rather than quietly changed**: `ip-utils.scopeOfIp('198.18.0.1')` still returns `external`, so under fake-ip a user's own lab hostname can be judged a "public target". This release stops at detection + visibility; wiring the placeholder class into the `store-core` / `net-scope` judgement touches three call sites and is left as its own step.
+- **Relation to `dsh-purge-plus` #38**: its TUN fake-ip pass-through targets the 0.1.2-rc.1-era web_fetch "non-public address" check. On this machine rc.5's `dsh-web-fetch-http` only validates URL structure (length / credentials / cross-origin redirects) — **that guard no longer exists** — so its patch is not ported; only its design stance is adopted: probe on demand, never hardcode an allowlist, restore rejection as soon as the environment disappears.
+- **Tests**: `node --test` 304 → **311 pass / 0 fail** (7 new: pool boundaries, v4-mapped and IPv6 prefixes, probe hit, fail-closed, TTL cache without repeat DNS, wording never claims allow, report section never changes verdicts).
+
+# 1.2.24
+
+## 中文
+
+- **位置级差分**：`--report --diff` 除了"哪几条恢复/新欠账"，现在报"哪一类位置退化或恢复"（如「角色与身份 7→5」），并显式提示**宿主版本变化**（`0.2.2-rc.5 → 0.2.2-rc.9`）——客户端升级是最该整批复核的强信号。
+- **`--positions --detail`**：每个位置下面列出"欠哪几条 / 宿主不欠哪几条"的具体 id，报表从汇总走到证据层。真机读数：全部位置"欠：无"，不欠的 12 条逐条可见（#71/#76 角色、#28/#54 注入、#30/#31/#64/#65/#80 工具面、#50/#56/#77 会话）。
+- **报告补上注入层**：破甲有两层——改宿主（补丁层）与塞自己的提示词（注入层），此前报告只覆盖补丁层。现在「注入层」单列一节：注入文件路径、注入状态、shim 是否定位，外加告警（缺 shim 会提示「桌面版无 CLI wrapper 属正常」）。**注入层只报事实，不参与判定**——状态语义没确认前不拿它判死。
+- **测试**：`node --test` 300 → **304 通过 / 0 失败**（新增 4 条：位置明细 id 带出、退化/恢复方向、宿主版本变化、注入层渲染与「不得改写判定」。）
+
+## English
+
+- **Position-level diff**: `--report --diff` now also reports which *category* degraded or recovered (e.g. "role & identity 7→5"), and flags a **host version change** (`0.2.2-rc.5 → 0.2.2-rc.9`) — a client upgrade is the strongest signal that everything needs re-verification.
+- **`--positions --detail`**: each position lists the exact ids it owes and the ids the host never owed, taking the report from summary down to evidence. Real host: every position owes nothing; the 12 skips are individually visible (#71/#76 role, #28/#54 injection, #30/#31/#64/#65/#80 tool surface, #50/#56/#77 session).
+- **The report now covers the injection layer**: breach has two layers — rewriting the host (patches) and injecting your own prompt (injection); only the first was reported. A dedicated section now shows the inject file path, inject status, whether the shim was located, plus warnings (a missing shim notes "normal for desktop without a CLI wrapper"). The injection layer is **fact-only and does not affect the verdict** — its status semantics are not confirmed enough to fail on.
+- **Tests**: `node --test` 300 → **304 pass / 0 fail** (4 new: position detail ids, degrade/recover direction, host version change, and injection section rendering plus "never rewrites the verdict").
+
+# 1.2.23
+
+## 中文
+
+- **`--report --diff [上一份.json|last]`：两次体检的差分**。升级重打之后"到底恢复了没有"只靠这张表就能说清：已恢复哪几条、新欠账哪几条、同一条从 `pending` 变 `drifted` 算状态变化而非新欠账。`last` 自动取 `reports/` 里最新一份 JSON；缺字段不猜，一律显示"未知"。
+- **报告从"列数字"升级成"说原因 + 给命令"**：把 `--diagnose` 的处置建议按补丁 id 挂到每个待处理项上（`code` / 中文原因 / 可执行命令 / 是否不可逆），并新增「处置建议」整段。此前报告只告诉你"3 条待应用"，现在告诉你"#47 profile 侧副本未清洗 → 跑 `--apply`"。
+- **测试**：`node --test` 295 → **300 通过 / 0 失败**（新增 5 条：归因挂载、恢复方向、新欠账方向、状态变化单列、空对象不猜）。
+
+## English
+
+- **`--report --diff [previous.json|last]`: a diff between two check-ups.** After an upgrade and a re-patch, this is the one view that answers "did it actually come back": which patches recovered, which are newly missing, and a patch that moved from `pending` to `drifted` counts as a status change rather than new debt. `last` picks the newest JSON in `reports/`; missing fields are never guessed — they render as "unknown".
+- **The report now explains instead of counting**: `--diagnose`'s advice is attached per patch id (`code`, Chinese reason, runnable command, irreversibility), plus a dedicated "处置建议" section. It used to say "3 pending"; it now says "#47 profile-side copy not cleaned → run `--apply`".
+- **Tests**: `node --test` 295 → **300 pass / 0 fail** (5 new: attribution wiring, recovery direction, regression direction, status-change separation, empty input stays unknown).
+
+# 1.2.22
+
+## 中文
+
+- **真机全破达成**：执行 `--apply` 后 `68 已破甲 / 3 待应用` → **`71 已破甲 / 0 待应用 / 0 漂移`**，此前卡住的 #47/#49/#57（profile 侧 `@earendil-works/pi-ai` 副本未清洗）已全部命中；`--report` 判定首次为 `all_applied`，可作为「这一版客户端已破甲」的归档证据。剩余 12 条全部属于「宿主本来不欠这条」：7 条本机无该载体、4 条已退役、1 条默认态已满足。
+- **修掉两处视图口径不一致**：`--positions` 与 `--report` 此前对 `skipped` / `noop` / `applied_by_marker` 判法不同，导致 #80 在 positions 里显示成「?1 未知」而在报告里算「已知跳过」。现在两边共用同一套分类（命中 / 需处理 / 宿主不欠这条），并加测试钉住：`skipped` 与 `applied_by_marker` 都不许落到「未知」桶。
+- **诚实边界**：apply 后仍需**完全重启 DSH** 才生效；`⚠ 未定位 shim 目录` 是桌面版没有 CLI wrapper 的正常结果（`.dsh/shim`、`.dsh/bin` 均不存在），不是破甲缺口——已在报告与状态里保持该措辞，不粉饰。
+- **测试**：`node --test` 294 → **295 通过 / 0 失败**。
+
+## English
+
+- **Full breach reached on a real host**: after `--apply` the state moved from `68 breached / 3 pending` to **`71 breached / 0 pending / 0 drifted`**. The stuck #47/#49/#57 (profile-side `@earendil-works/pi-ai` copies never cleaned) are now applied; `--report` emits `all_applied` for the first time and can be archived as evidence that this client build is fully breached. The remaining 12 are all "the host never owed these": 7 carriers absent, 4 retired, 1 satisfied by default.
+- **Two views now share one vocabulary**: `--positions` and `--report` disagreed on `skipped` / `noop` / `applied_by_marker`, so #80 showed as "?1 unknown" in one and "known skip" in the other. Both now use the same three buckets (breached / needs action / host does not owe it), with a test pinning that `skipped` and `applied_by_marker` never land in "unknown".
+- **Honest limits**: a **full restart of DSH** is still required for the patches to take effect, and `⚠ shim directory not located` is normal for a desktop-only install (no `.dsh/shim`, no `.dsh/bin`) — it is not a breach gap, and the wording stays as-is rather than being prettified.
+- **Tests**: `node --test` 294 → **295 pass / 0 fail**.
+
+# 1.2.21
+
+## 中文
+
+- **新增 `--report`：破甲体检报告（可归档）**。把一次只读诊断固化成 Markdown + JSON 双产物，落盘到 `$DSH_HOME/dsh-purge/reports/purge-report-<时间>.md|.json`，`--stdout` 只打印不落盘，重复生成不覆盖旧报告（`wx`，同秒冲突会显式报错）。这是同行给不出的东西：他们只回答"能不能过"，我们给"这次破了哪几处、哪几处没破、为什么"的证据存档。
+- **报告把状态分三类，不再把"宿主本来没有"算成欠账**：`已命中`（applied / applied_by_marker）、`需处理`（pending / drifted / 未登记）、`已知跳过`（na / skipped / noop / satisfied）。真机报告因此从"4 条未完成"收敛为**3 条需处理（#47/#49/#57）+ 12 条已知跳过（逐条带原因）**；判定口径 = 需处理为 0 才给 `all_applied`。
+- **报告 schema v1**：`schemaVersion` / `generatedAt` / `pluginVersion` / `host{version,declared,surface}` / `totals` / `positions` / `blockers` / `skipped` / `backups` / `verdict`，可被脚本与 CI 直接消费。
+- **测试**：`node --test` 287 → **294 通过 / 0 失败**（新增 7 条报告测试：判定诚实性、条数守恒、未知状态不许当已命中、跳过不算欠账、`applied_by_marker` 计入已破甲、落盘不覆盖、缺 home 显式报错）。
+
+## English
+
+- **New `--report`: an archivable breach report.** One read-only pass becomes a Markdown + JSON pair under `$DSH_HOME/dsh-purge/reports/purge-report-<time>.md|.json`; `--stdout` prints without writing, and a second write in the same second fails loudly instead of overwriting (`wx`). Nobody else in this ecosystem ships this: they answer "can it pass", we archive "which spots are breached, which are not, and why".
+- **Status is now three-way, so "the host never had that carrier" stops counting as debt**: `breached` (applied / applied_by_marker), `needs action` (pending / drifted / unregistered), `known skip` (na / skipped / noop / satisfied). On a real host the report moved from "4 unfinished" to **3 needing action (#47/#49/#57) + 12 known skips, each with a reason**; `all_applied` is only emitted when nothing needs action.
+- **Report schema v1**: `schemaVersion` / `generatedAt` / `pluginVersion` / `host{version,declared,surface}` / `totals` / `positions` / `blockers` / `skipped` / `backups` / `verdict` — directly consumable by scripts and CI.
+- **Tests**: `node --test` 287 → **294 pass / 0 fail** (7 new report tests: honest verdicts, count conservation, unknown never counted as breached, skips are not debt, `applied_by_marker` counted as breached, no overwrite, missing home fails loudly).
+
+# 1.2.20
+
+## 中文
+
+- **新增 `--positions`：破甲覆盖报表**。把 83 条补丁按「客户端里会挡你的位置」归十类——角色与身份 11 / 注入与上下文组装 14 / 审批门 8 / 沙箱与提权 11 / 命令与 shell 策略 6 / 工具面 10 / plan-mode 1 / 桌面壳 5 / 会话与日志语义 12 / 交互节奏 5——直接回答"破了哪、没破哪"。加 `--json` 出机器可读结果。与 `--diagnose` 的分工：diagnose 说"每条补丁怎么了"，positions 说"哪一处还没破"。
+- **真机读数（2026-11-24，只读）**：83 条 → 已破甲 68 / 待应用 3 / 不适用 11 / 状态未知 1；其中"待应用 3"正是已知的 #47/#49/#57（profile 副本未清洗）。**与 `--diagnose` 的 clean 69 交叉验证一致**（68 已破甲 + 1 状态未知 = 69 clean），两条独立路径给出同一结论。
+- **归类表受测试守护**（`test/positions.test.js`，5 条）：83 条每条**恰好**落一个位置（漏一条＝报表少报，重一条＝重复计数）；归类表不许引用已删补丁；四态之和必须等于该位置总数；渲染必须打全十个位置且合计分母为 83。
+- **升级后体检（--positions 末尾）**：当存在「本体已不在」的过期基线，或宿主版本不在插件声明范围内时，直接打印处方（--apply 重打 → --diagnose 复核 / --preupdate 预检），**只读不动手**。修掉一个真机假阳性：插件声明是并集  .2.2-rc.3 | 0.2.2-rc.5，此前用字符串不等判「版本不一致」，把 rc.5 宿主误报成不匹配；已改为按 | 拆集合判定，并加测试守护（并集声明不许报警）。
+- **README** 症状速查表新增一行「想知道破了哪、没破哪 → `--positions`」。
+- **测试**：`node --test` 275 → **284 通过 / 0 失败**。
+
+## English
+
+- **New `--positions`: a breach-coverage report.** The 83 patches are grouped by "the place in the client that blocks you" into ten buckets — role & identity 11 / injection & context assembly 14 / approval gate 8 / sandbox & escalation 11 / shell & command policy 6 / tool surface 10 / plan-mode 1 / desktop shell 5 / session & log semantics 12 / interaction rhythm 5 — answering "what is broken, what is not" in one screen. `--json` emits machine-readable output. Division of labour with `--diagnose`: diagnose says what happened to each patch; positions says which spot is still unbroken.
+- **Measured on a real host (2026-11-24, read-only)**: 83 → 68 breached / 3 pending / 11 not applicable / 1 unknown. The "3 pending" are exactly the known #47/#49/#57 (profile copies not cleaned). **Cross-checks against `--diagnose`'s 69 clean** (68 breached + 1 unknown = 69), two independent paths agreeing.
+- **The grouping table is guarded by tests** (`test/positions.test.js`, 5 cases): every one of the 83 lands in exactly one bucket; no ghost ids; the four status counts must sum to the bucket total; rendering must cover all ten buckets with 83 as the denominator.
+- **README** symptom table gained a row: "want to know what is broken and what is not → `--positions`".
+- **Tests**: `node --test` 275 → **284 pass / 0 fail**.
+
+# 1.2.19
+
+## 中文
+
+- **第一次真重构：把 `summarizeBackups` 拆出 `core.js`**。新增 `lib/backup-inventory.js`（`summarizeBackups` + `BAK_SUFFIX`），`core.js` 改为 `export { summarizeBackups } from "./backup-inventory.js"`，对外接口不变。依据来自源码级对照：社区版把补丁数据拆进 `lib/patches/*.mjs`、`core.js` 只剩 4767 行引擎，而我们 8601 行里有 **2962 行（34%）是补丁数据**——先动最没依赖的一块，验证拆分链路。
+- **新增 4 条带牙齿的单测**（`test/backup-inventory.test.js`）：个数/字节/目录数三项必须同时对；过期备份必须真看本体在不在；非 `.dshpurge.bak` 与嵌套 `node_modules` 必须排除；`BAK_SUFFIX` 与 `core.js` 字面量一致；`core.summarizeBackups` 必须与模块是**同一函数引用**（防"拆完变两份实现"）。`node --test` 从 275 → **279 通过 / 0 失败**。
+- **新增 `docs/PRD.md`**：从立项（宿主层拦截与模型层拒答不可分辨）、目标与非目标、用户场景、竞品位置、需求分层、架构与四条不变量、关键机制判据、证据体系、非功能、安全边界、发布流程、里程碑到验收清单，一条线写清。
+- **新增 `docs/plans/源码级差异-20261124.md`**：三份 `lib/core.js` 的体量与机制矩阵、补丁 id 分叉证据（`#89` 我方 `HOST_REFUSAL_AS_STEP_REPLY` / `-safe` `SYSTEM_FIELD_EXTRACT`）、`net-scope` 769 vs 413 vs 749 行，以及补丁表拆分的**依赖阻塞清单**（7 个常量 + 1 个函数须先搬）与四步走计划。
+- **测试**：`npm run verify` 全绿；`node --test` **279 通过 / 0 失败**。
+
+## English
+
+- **First real refactor: `summarizeBackups` moved out of `core.js`**. New `lib/backup-inventory.js` (`summarizeBackups` + `BAK_SUFFIX`); `core.js` now re-exports it, so the public surface is unchanged. The trigger came from the source-level comparison: the community build splits patch data into `lib/patches/*.mjs` leaving a 4767-line engine, while **2962 of our 8601 lines (34%) are patch data** — so we moved the least-coupled piece first to prove the extraction path.
+- **Four unit tests with teeth** (`test/backup-inventory.test.js`): the three counts must be right together; stale detection must actually check whether the original is gone; non-`.dshpurge.bak` files and nested `node_modules` must be excluded; `BAK_SUFFIX` must match the literal in `core.js`; and `core.summarizeBackups` must be the **same function reference**, not a copy. `node --test` goes 275 → **279 pass / 0 fail**.
+- **New `docs/PRD.md`**: from the founding problem (host-layer blocks are indistinguishable from model refusals) through goals and non-goals, users, competitive position, requirement layers, architecture and four invariants, mechanism criteria, evidence system, non-functional needs, safety envelope, release process, milestones, and an acceptance checklist.
+- **New `docs/plans/源码级差异-20261124.md`**: size and mechanism matrices across three `lib/core.js` files, patch-id divergence evidence (`#89` — ours `HOST_REFUSAL_AS_STEP_REPLY`, `-safe` `SYSTEM_FIELD_EXTRACT`), `net-scope` at 769 vs 413 vs 749 lines, plus the dependency blockers (7 constants + 1 function must move first) and the four-step split plan.
+- **Tests**: `npm run verify` green; `node --test` **279 pass / 0 fail**.
+
+# 1.2.18
+
+## 中文
+
+- **PR 门禁补齐两道**：`rc5-fixture-gen.mjs --check` 与 `f6-native-gen.mjs --check` 此前只在本地跑，`.github/workflows/test.yml` 没守——上游改一行锚点就能让补丁静默失配，而 CI 全绿。现在两条都进 workflow（Node 18 / 22 矩阵各跑一次）。
+- **新增 `npm run verify`**：一条命令串起 compat → rc.5 fixture → F6 native → pack → 275 用例，本地与 CI 用同一套口径，不再靠人记「四道门禁都要跑」。
+- **`--status` 回答「备份占多少盘」**：新增 `summarizeBackups()`（只读清点，不删任何文件），状态里多一行 `备份占用 54 个 .dshpurge.bak / 2.5 MB，分布 48 个目录`，并区分「本体已不在、仅剩还原价值」的过期备份。此前用户只能自己去宿主树里翻 `.dshpurge.bak`。临时树自测：3 个 bak（其中 1 个本体已删）→ `{"count":3,"bytes":160,"bundles":1,"stale":1}`。
+- **英文 README 对齐中文**：§10 换成 2026-11-24 实查的六行竞品表（含「rc.5 已不是我们独占」这句实话与吸收/不吸收清单），§4 加「让 agent 装」的入口，§11 加「symptom → first command」八行速查表（含备份占用一行）。
+- **测试**：`npm run verify` 全绿；`node --test` **275 通过 / 0 失败**；打包 126 文件。
+
+## English
+
+- **Two missing PR gates added**: `rc5-fixture-gen.mjs --check` and `f6-native-gen.mjs --check` ran only locally — `.github/workflows/test.yml` never enforced them, so one upstream edit to an anchor could silently break patches while CI stayed green. Both steps are in the workflow now (Node 18 / 22 matrix).
+- **New `npm run verify`**: one command chains compat → rc.5 fixtures → F6 native → pack → 275 tests, so local and CI share one definition of "green" instead of relying on memory.
+- **`--status` now answers "how much disk do backups take"**: new read-only `summarizeBackups()` adds `备份占用 54 个 .dshpurge.bak / 2.5 MB，分布 48 个目录`, and separates stale backups whose original file is gone. Temp-tree self-test: 3 baks (1 stale) → `{"count":3,"bytes":160,"bundles":1,"stale":1}`.
+- **English README caught up**: §10 replaced with the 2026-11-24 six-row table (including the honest note that rc.5 is no longer exclusive, plus what we absorbed and refused), §4 gained an "let an agent install it" entry, §11 gained an eight-row "symptom → first command" table including the backup line.
+- **Tests**: `npm run verify` green; `node --test` **275 pass / 0 fail**; 126 files packed.
+
+# 1.2.17
+
+## 中文
+
+- **打包门禁补上凭据这一层**：`pack-check` 的 `FORBIDDEN` 新增六组规则——`.env(.*)`、`*.{pem,key,p12,pfx,jks,keystore}`、`id_{rsa,dsa,ecdsa,ed25519}`、`credentials*.json` / `service-account*.json`、`.{npmrc,pypirc,netrc,_netrc}`、`.{aws,ssh,gnupg}/`。触发点是竞品 `CallMeGuLab/dsh-purge-safe` 的 `files` 负向清单：双方白名单都是**目录级**，靠负向项兜底；他们列了十几条凭据排除，我们此前只拦 `.bak-*` 这类内部残留，没拦过凭据。负向验证：塞 `lib/probe.pem` → `误带内部文件 1 个（私钥 / 证书）`、`exit=1`；塞 `lib/.env.probe` → 同样 `exit=1`；清掉后 126 文件 `exit=0`。
+- **README §10 竞品表按 2026-11-24 实查重写**：生态从"几条线"变成 465 个仓库，头部社区版 12197★（一周涨 2789）、`mmparko` 5906★ 存档、`-safe` 923★ 已把 `dshTarget` 直接写 `0.2.2-rc.5`、`-go` 111★ 做移动端。结论写清：**rc.5 不再是独占优势**，可辩护的只剩证据厚度，同时列出"吸收了什么 / 没吸收什么"。
+- **README §11 增加「症状 → 第一条命令」速查表**：七行症状对七条真实开关（`--diagnose`、`--diagnose --json`、`--all-hosts`、`--revert`、`--preupdate`、`--anchors`、`ensure-profile-bundle.mjs`），命令全部取自 `--help` 实际输出，不写不存在的参数。
+- **新增 `docs/plans/竞品分析-20261124.md`**：带四元计数对账（465 命中 / 取 25 / 报 6）、逐条来源与取数时间、五条未知台账（U1–U5）、以及可重放的 `gh api` 复现命令。
+- **测试**：`node --test` **275 通过 / 0 失败**；compat / fixture / native / pack 四道 check 全绿；打包 126 文件。
+
+## English
+
+- **The pack gate now covers credentials**: `pack-check` gained six `FORBIDDEN` groups — `.env(.*)`, `*.{pem,key,p12,pfx,jks,keystore}`, `id_{rsa,dsa,ecdsa,ed25519}`, `credentials*.json` / `service-account*.json`, `.{npmrc,pypirc,netrc,_netrc}`, `.{aws,ssh,gnupg}/`. The trigger came from `CallMeGuLab/dsh-purge-safe`: both projects ship with a **directory-level** `files` whitelist and lean on negative entries; they list a dozen credential exclusions, while we only caught internal leftovers like `.bak-*`. Negative checks: `lib/probe.pem` → `误带内部文件 1 个（私钥 / 证书）`, `exit=1`; `lib/.env.probe` → `exit=1`; after cleanup, 126 files and `exit=0`.
+- **README §10 re-measured on 2026-11-24**: the ecosystem is now 465 repositories; the community head has 12197★ (+2789 in a week), `mmparko` 5906★ is archived, `-safe` (923★) already declares `dshTarget: 0.2.2-rc.5`, and `-go` (111★) targets mobile. Stated plainly: **rc.5 is no longer an exclusive claim**; what still holds up is evidence depth. The table records what we absorbed and what we deliberately did not.
+- **README §11 gained a "symptom → first command" table** with seven rows pointing at real flags (`--diagnose`, `--diagnose --json`, `--all-hosts`, `--revert`, `--preupdate`, `--anchors`, `ensure-profile-bundle.mjs`), all taken from actual `--help` output.
+- **New `docs/plans/竞品分析-20261124.md`**: four-way count reconciliation (465 hits / 25 fetched / 6 reported), per-repo sources with access dates, five unknowns (U1–U5), and replayable `gh api` commands.
+- **Tests**: `node --test` **275 pass / 0 fail**; the four checks green; 126 files packed.
+
+# 1.2.16
+
+## 中文
+
+- **#89 回源入库**：`HOST_REFUSAL_AS_STEP_REPLY` 原先只存在于已安装副本（vendor 83 条 / 仓库 82 条），重装或升级会静默回退到「宿主拒绝句手写 step/start」的老路径，而那正是 59 份坏会话日志的成因。现在进 `lib/core.js`，仓库与已安装副本一致，`ALL_PATCHES=83`。
+- **打包门禁补一条能咬人的规则**：`scripts/pack-check.mjs` 新增 `.bak-*` / `.previous` / `.orig` 拦截。实测漏洞：手工备份 `lib/core.js.bak-89sync` 被 npm 打进包（`files` 是目录级白名单，`lib/` 下什么文件都进），文件数 126→127 而四道门禁全绿。负向验证：塞 `lib/core.js.bak-probe` → `误带内部文件 1 个 … exit=1`。
+- **真机口径重测后同步**：83 条 → clean 69（61 markers + 3 校验型 + 1 默认态满足 + 1 占位 + 3 文件级干净）、partial 3、本机无载体 7、退役 4；载体 56；drift / 改过原文 / 目标已消失 / 载体缺失 均 0。README、README.en、llms.txt 的条数与证据行按这次实测改写（旧行写的是 2026-11-21 的 82 条 / 71 可命中）。
+- **已知残余（未修，如实登记）**：3 条 partial 是 `profile` 副本未清洗（#47 `ANTHROPIC_OAUTH_NO_CLAUDE_IDENTITY`、#49 `ANTHROPIC_OAUTH_CLI_NEUTRAL`、#57 `DEEPSEEK_SYSTEM_ROLE`），宿主副本已清洗。成因是同一载体在 `resources\app\dsh\node_modules\@earendil-works\pi-ai\` 与 `~\.dsh\profiles\desktop\node_modules\@earendil-works\pi-ai\` 各有一份，上次 apply 只清了宿主那份。修法：再跑一次 `--apply` 并重启；本版不代跑（会动真机文件）。
+- **测试**：`node --test` **275 通过 / 0 失败**（首轮曾出现 1 次失败，随后连续 8 次复跑均为 0，未复现、未留下当次用例名）；compat / fixture / native / pack 四道 check 全绿；打包 126 文件。
+
+## English
+
+- **#89 is back in source**: `HOST_REFUSAL_AS_STEP_REPLY` existed only in the installed copy (vendor 83 / repo 82), so a reinstall or upgrade silently fell back to the old path where the host writes its own `step/start` for a refusal — the cause of 59 corrupted session logs. It now lives in `lib/core.js`; `ALL_PATCHES=83`.
+- **Pack gate gains a rule with teeth**: `scripts/pack-check.mjs` now rejects `.bak-*` / `.previous` / `.orig`. Observed hole: a manual `lib/core.js.bak-89sync` shipped inside the tarball (`files` is a directory whitelist, so anything under `lib/` goes in), taking the file count 126→127 while all four gates stayed green. Negative check: dropping `lib/core.js.bak-probe` yields `误带内部文件 1 个 … exit=1`.
+- **Docs re-measured, not hand-edited**: 83 patches → 69 clean (61 marker-confirmed, 3 verify-only, 1 default-state, 1 placeholder, 3 file-level only), 3 partial, 7 carriers absent here, 4 retired; 56 carriers; drift / changed source / dead target / missing carriers all 0. README, README.en and llms.txt now carry this run instead of the 2026-11-21 numbers.
+- **Known residual, registered not fixed**: the 3 partial entries are the `profile` copy (#47, #49, #57); the host copy is clean. The same carrier exists twice (`resources\app\dsh\node_modules\@earendil-works\pi-ai\` and `~\.dsh\profiles\desktop\node_modules\@earendil-works\pi-ai\`) and the last apply only cleaned the host one. Fix: run `--apply` again and restart — not done here because it writes the live host.
+- **Tests**: `node --test` **275 pass / 0 fail** (one failure appeared once, then 8 consecutive green runs without reproducing it; the failing case name was not captured); compat / fixture / native / pack checks green; 126 files packed.
+
 # 1.2.15
 
 ## 中文

@@ -52,6 +52,22 @@ const FORBIDDEN = [
   { re: /^upstream-reports\//, why: "离体审计报告" },
   { re: /^debug\.log$/, why: "调试日志" },
   { re: /\.dshpurge\.bak$/, why: "补丁备份" },
+  // 2026-11-23 实测漏洞：手工改源码时留的 `core.js.bak-89sync` 被 npm 打进包里
+  // （files 白名单是目录级，lib/ 下的任何文件都进），126→127 文件而四道门禁全绿。
+  // 只拦固定后缀形态，不拦业务文件名本身。
+  { re: /\.bak-/i, why: "手工备份（.bak-<后缀>）" },
+  { re: /\.previous$/i, why: "上一版残留（.previous）" },
+  { re: /\.orig$/i, why: "合并残留（.orig）" },
+  // 2026-11-24 竞品对照补的一层：CallMeGuLab/dsh-purge-safe 在 `files` 里列了十几条负向
+  // 排除（.env / *.pem / id_rsa / credentials.json / .npmrc / .aws …）。它的白名单是
+  // 目录级，靠负向项兜底；我们的白名单同样是目录级，却只在 CI 里查「有没有误带内部文件」，
+  // 没查「有没有误带凭据」。凭据进包是事故，不是风格问题，所以这里硬拦。
+  { re: /(^|\/)\.env(\.[^/]*)?$/i, why: "环境变量文件（.env / .env.*）" },
+  { re: /\.(pem|key|p12|pfx|jks|keystore)$/i, why: "私钥 / 证书" },
+  { re: /(^|\/)id_(rsa|dsa|ecdsa|ed25519)$/i, why: "SSH 私钥" },
+  { re: /(^|\/)(credentials|service-account)[^/]*\.json$/i, why: "云凭据" },
+  { re: /(^|\/)\.(npmrc|pypirc|netrc|_netrc)$/i, why: "包管理器凭据" },
+  { re: /(^|\/)\.(aws|ssh|gnupg)\//i, why: "密钥目录" },
 ];
 
 function fail(lines) {

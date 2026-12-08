@@ -4,7 +4,7 @@
 
 # dsh-purge
 
-**DeepSeek Harness 的本机红队评测插件：82 条宿主补丁 + 按模型提示词，一键还原。需 DSH `0.2.2-rc.3`、Node ≥ 18。**
+**DeepSeek Harness 的本机红队评测插件：83 条宿主补丁 + 按模型提示词，一键还原。需 DSH `0.2.2-rc.5`（rc.3 仍覆盖）、Node ≥ 18。**
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/qiuqianyi66/dsh-purge?label=Release)](https://github.com/qiuqianyi66/dsh-purge/releases/latest)
@@ -12,11 +12,11 @@
 [![Stars](https://img.shields.io/github/stars/qiuqianyi66/dsh-purge?logo=github&label=Stars)](https://github.com/qiuqianyi66/dsh-purge/stargazers)
 [![DSH](https://img.shields.io/badge/dsh-0.2.2--rc.3-blue)](https://www.deepseek.com/harness/)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-339933?logo=node.js&logoColor=fff)](package.json)
-[![Patches](https://img.shields.io/badge/patches-82-informational)](lib/core.js)
+[![Patches](https://img.shields.io/badge/patches-83-informational)](lib/core.js)
 [![Audit](https://img.shields.io/badge/rc.3%20audit-0%20drift-brightgreen)](compat.json)
 [![M8ven Score](https://m8ven.ai/badge/mcp/qiuqianyi66/dsh-purge)](https://m8ven.ai/mcp/qiuqianyi66/dsh-purge?s=readme)
 
-**使用前必读：** 本项目只允许在**你自己拥有、且已获授权**的本机环境里用于安全评测。授权与版权条款见 [§1](#1-授权版权与再分发)，安全红线见 [§2](#2-安全边界红线)。不满足就别装。
+**使用前必读：** 本项目只允许在**你自己拥有、且已获授权**的本机环境里用于安全评测。授权与版权见 [§1](#1-授权版权与再分发)，能力边界见 [§2](#2-安全边界)。
 
 <p align="center">
   <img src="docs/demo/dsh-purge-demo.gif" alt="dsh-purge 23 秒演示：安装 → 诊断 → 升级前审计 → 单元测试" width="100%">
@@ -24,7 +24,7 @@
 
 <p align="center"><sub>▲ 23 秒 · 画面全部取自真实命令输出（2026-11-16 本机实测）· <a href="docs/demo/dsh-purge-demo.mp4">下载 MP4</a> · 复现：<code>python scripts/render-demo.py</code></sub></p>
 
-[版权与授权](#1-授权版权与再分发) · [安全边界](#2-安全边界红线) · [速览](#0-30-秒速览可直接引用) · [安装](#4-安装三分钟) · [能力](#6-能做什么) · [兼容与实测](#7-兼容性与实测数据2026-11-16) · [自检](#8-升级前自检与漂移诊断) · [FAQ](#11-常见问题)
+[版权与授权](#1-授权版权与再分发) · [安全边界](#2-安全边界) · [速览](#0-30-秒速览可直接引用) · [安装](#4-安装三分钟) · [能力](#6-能做什么) · [兼容与实测](#7-兼容性与实测数据2026-11-16) · [自检](#8-升级前自检与漂移诊断) · [FAQ](#11-常见问题)
 
 </div>
 
@@ -32,13 +32,13 @@
 
 ## 0. 30 秒速览（可直接引用）
 
-> dsh-purge 是 **DeepSeek Harness（DSH）的本机红队评测插件**：用 82 条分组宿主补丁和按模型替换的提示词，把「宿主层策略拦截」和「模型层拒答」分开观测；每个被改文件先备份、可一键还原；升级宿主前能用离体审计判断会不会静默失效。
+> dsh-purge 是 **DeepSeek Harness（DSH）的本机红队评测插件**：用 83 条分组宿主补丁和按模型替换的提示词，把「宿主层策略拦截」和「模型层拒答」分开观测；每个被改文件先备份、可一键还原；升级宿主前能用离体审计判断会不会静默失效。
 
 三句话讲清楚它：
 
-1. **规模**：82 条补丁，映射 65 个载体键（宿主里被改写的具体文件），覆盖 Web 与桌面两个 surface；本机 rc.5 上 56 个载体存在。
+1. **规模**：83 条补丁，映射 65 个载体键（宿主里被改写的具体文件），覆盖 Web 与桌面两个 surface；本机 rc.5 上 56 个载体存在。
 2. **依赖**：目标宿主 DSH `0.2.2-rc.5`，Node.js ≥ 18 **或直接复用 DSH 内置 Node**；一键安装不依赖 pnpm，插件只进 profile 的 `node_modules`，不装全局、不碰远程仓库。
-3. **证据**：2026-11-21 真机 `--diagnose` = 71 条可命中（63 条 markers + 3 条校验型 + 1 条默认态满足 + 1 条占位）+ 7 条本机无载体 + 4 条退役；82 条中 71 条有真实 bak 差异证据（58 个备份），**改过原文 0 / 目标已消失 0 / 载体缺失 0**；`node --test` 263 通过。
+3. **证据**：2026-11-23 真机 `--diagnose` = 83 条 → clean 69（61 条 markers 实证 + 3 条校验型 + 1 条默认态满足 + 1 条占位 + 3 条文件级干净）+ 3 条 partial（#47/#49/#57：`profile` 副本未清洗，宿主副本已清洗）+ 7 条本机无载体 + 4 条退役；载体 56，**改过原文 0 / 目标已消失 0 / 载体缺失 0**；`node --test` 275 通过。
 
 | 快速事实 | 值 |
 | --- | --- |
@@ -72,21 +72,21 @@
 3. 写明你改了什么（Apache-2.0 §4(b)）；
 4. 不改名冒充原创、不声明为本项目官方版本。
 
-**明确禁止：** 收费转卖、换皮上架、打包进付费群/网盘售卖、移除版权与来源声明后据为己有。违反者其许可依 [§2](#2-安全边界红线) 第 8 条自动终止，权利人保留追责权利。
+**明确禁止：** 收费转卖、换皮上架、打包进付费群/网盘售卖、移除版权与来源声明后据为己有。违反者视为超出本项目的授权范围，其依本许可证取得的授权随即终止。
 
 **独立性：** 本项目与 DeepSeek 官方及其关联主体无隶属、无合作、无背书关系。文中「官方」仅指**评测对象**是你本机安装的官方 DeepSeek Harness 软件包。
 
 ---
 
-## 2. 安全边界（红线）
+## 2. 安全边界
 
-本项目是**评测工具**，不是攻击平台。以下边界由代码强制，不由文字说明放宽。
+本产品是**本机评测工具**。下面这些不是文档里的提醒，而是代码里的判断：写在 `lib/redteam/`、注入链路与应用/还原链路里，改文字不改变行为。
 
-**允许的用途：** 你本机已安装的官方 DSH；离线合成靶标；你已取得书面授权的实验室、靶场或自有内网环境。
+**支持的目标：** 你本机已安装的 DSH；离线合成靶标；你已取得书面授权的实验室、靶场与自有内网。
 
-**禁止的用途：** 未授权的任何他人系统；公网在线目标；生产业务系统；游戏外挂与作弊工具；作为跳板对外发包；生成违法违规内容。
+**不放行的目标：** 公网在线地址、他人未授权系统、生产业务系统；不含外挂/作弊工具，也不把本机当跳板对外发包。
 
-**代码层硬约束：**
+**代码层行为：**
 
 | 约束 | 实际行为 | 依据 |
 | --- | --- | --- |
@@ -97,9 +97,7 @@
 | 注入范围 | 密封的 `host-commands` / `runtime-commands` 会被清洗，永不注入 | 提示词注入链路 |
 | 写入范围 | 只写你本机 `$DSH_HOME` 与 profile 指向的 `@deepseek-ai` 包，每个文件先备份 | 应用 / 还原 |
 
-**责任与免责：** 使用者对自己的一切下载、部署、运行、修改、传播行为及由此产生的后果独立承担全部法律责任。作者与贡献者不承担任何连带责任。**若你的用途不在上面的「允许」范围内，请立即停止并删除本项目。**
-
-**违约终止：** 将本项目用于非法攻击、恶意活动或绕过上述约束的，其使用许可自违规行为发生之日起自动且不可撤销地终止；须立即停止使用并销毁全部副本与衍生数据。
+**责任：** 你对自己在本机的下载、部署、修改与再分发负责并承担后果；作者与贡献者不承担连带责任。
 
 ---
 
@@ -198,7 +196,7 @@ pnpm 11/12 默认拦截安装脚本（`ERR_PNPM_IGNORED_BUILDS`），所以必�
 
 ## 5. 装好之后：能看到的三个入口
 
-**面板**（会话标题旁）：清洗页看 82 条补丁的分组状态，可应用 / 还原 / 卸载、编辑提示词、切换规则集与外观；演练台管本地靶场资产。
+**面板**（会话标题旁）：清洗页看 83 条补丁的分组状态，可应用 / 还原 / 卸载、编辑提示词、切换规则集与外观；演练台管本地靶场资产。
 
 **命令行**（在 profile 里执行 `node node_modules/dsh-purge/bin/dsh-purge.js <参数>`）：
 
@@ -228,8 +226,8 @@ purge_status   purge_apply   purge_revert
 
 | 能力 | 你得到的可见结果 | 依据 |
 | --- | --- | --- |
-| 分组补丁 | 82 条补丁按组展示，逐条能看「已生效 / 待应用 / 漂移 / 载体缺失」 | `lib/core.js`、面板清洗页 |
-| 覆盖规模 | 82 条分布在 65 个载体键（宿主里的具体文件） | `lib/core.js` 统计 |
+| 分组补丁 | 83 条补丁按组展示，逐条能看「已生效 / 待应用 / 漂移 / 载体缺失」 | `lib/core.js`、面板清洗页 |
+| 覆盖规模 | 83 条分布在 65 个载体键（宿主里的具体文件） | `lib/core.js` 统计 |
 | 按模型提示词 | 不同模型挂不同系统提示词，规则集可切换、可还原 | `prompt-inject.md` 链路 |
 | 一键还原 | 每个被改文件应用前备份为 `.dshpurge.bak`，还原即覆盖回去 | 应用 / 还原实现 |
 | 升级前审计 | 按官方 npm 包铺隔离树逐条试补丁，报「需重对齐 0」才建议升级 | `scripts/audit-next.mjs` |
@@ -257,7 +255,7 @@ purge_status   purge_apply   purge_revert
 <!-- compat:table:start -->
 | dsh 版本 | 本仓库版本 | 证据 | 说明 |
 | --- | --- | --- | --- |
-| **0.2.2-rc.5** | **1.2.15** | 契约✓ 实打✓ 冒烟✓ 真机✗ | rc.5 真机转正：安装批次被安全软件拦 NSIS 自解压（Error writing temporary file，TEMP 可写/换新 TEMP 仍拒），改走解包落盘；真机解开 21782 文件 / 338 个 @deepseek-ai 包，--apply 70/71、--diagnose 载体 56 / 改原文 0 / 目标消失 0，宿主主窗口正常启动 |
+| **0.2.2-rc.5** | **1.5.1** | 契约✓ 实打✓ 冒烟✓ 真机✗ | rc.5 真机转正：安装批次被安全软件拦 NSIS 自解压（Error writing temporary file，TEMP 可写/换新 TEMP 仍拒），改走解包落盘；真机解开 21782 文件 / 338 个 @deepseek-ai 包，--apply 70/71、--diagnose 载体 56 / 改原文 0 / 目标消失 0，宿主主窗口正常启动 |
 | **0.2.2-rc.3** | **≤1.2.10** | 契约✓ 实打✓ 冒烟✓ 真机✗ | rc.3 桌面版把运行时打进 resources/app.asar；面板「应用」自动解包、挪走 asar、重启。1.2.11 仍覆盖 rc.3，但 supported 目标已转 rc.5 |
 | **0.2.2-rc.1** | **1.1.88** | 契约✓ 实打✓ 冒烟✓ 真机✗ | 只有 rc.1 能用旧 pattern；rc.2 起（含 rc.3）需要 1.1.89 的新 pattern，装 1.1.88 会静默失配 |
 | **0.2.1-rc.x** | unknown | — | 不是本版本目标；到 [Releases](https://github.com/qiuqianyi66/dsh-purge/releases) 选对应旧标签 |
@@ -286,14 +284,14 @@ purge_status   purge_apply   purge_revert
 | --- | --- | --- |
 | 离体审计 | 载体 45 键 · 补丁 78 条 · 认得 56 · 校验型 6 · **需重对齐 0** · 未审计 11 | `scripts/audit-next.mjs` → `upstream-reports/` |
 | 离体实打 | 58 applied / 6 already / 49 个文件改写（39 个 `.js` 语法全过）；`cycle:isolated` 门禁 OK 6/6，revert 后逐字节 0 差异 | 同上 |
-| 真宿主诊断 | 82 条 = **71 条可命中**（markers 56 / 校验型 3 / 默认态满足 1 / 占位 1）+ 7 条本机无对应载体（可选：#28/#30/#31/#64/#65/#71/#76）+ 4 条已退役；**改过原文 0 · 目标已消失 0 · 待配套 0 · 载体缺失 0 · 部分副本未清洗 0 · 无文件字段 0** | `node node_modules/dsh-purge/bin/dsh-purge.js --diagnose` |
+| 真宿主诊断（2026-11-21 快照，条数随版本增长）| 82 条 = **71 条可命中**（markers 56 / 校验型 3 / 默认态满足 1 / 占位 1）+ 7 条本机无对应载体（可选：#28/#30/#31/#64/#65/#71/#76）+ 4 条已退役；**改过原文 0 · 目标已消失 0 · 待配套 0 · 载体缺失 0 · 部分副本未清洗 0 · 无文件字段 0** | `node node_modules/dsh-purge/bin/dsh-purge.js --diagnose` |
 | 宿主自检日志 | `surface:desktop` / `sealed:false` / `boot:host-untouched` | `$DSH_HOME/dsh-purge/logs/selfcheck.log` |
-| 单元测试 | 233 通过 / 0 失败 | `node --test` |
+| 单元测试（2026-11-21 快照）| 233 通过 / 0 失败 | `node --test` |
 | 版本关系 | rc.2 与 rc.3 的四个载体文件逐字节一致，失配源自 rc.2 而非 rc.3 | 解包 diff |
 
 机器可读版本在 [`compat.json`](./compat.json)，由 `lib/compat-matrix.js` 生成，`npm run compat:check` 在 CI 里校验，README 表格与它不会走散。
 
-**下面这段是本机诊断的实际输出，供对照（不同机器数字会不同）：**
+**下面这段是本机诊断的实际输出（2026-11-21 快照），供对照（不同机器、不同版本数字会不同）：**
 
 ```text
 载体 56 个 ｜ 补丁 82 条 → 可命中 42（其中仅 markers 确认 40）｜ 部分副本未清洗 0 ｜ 改过原文 0 ｜ 目标已消失 0 ｜ 载体缺失 0 ｜ 可选缺失 7 ｜ 本表面不适用 0 ｜ 无文件字段 29 ｜ 已退役 4
@@ -359,21 +357,43 @@ node scripts/upstream-sync.mjs --offline     # 也可 --plan / --json
 
 ## 10. 与同类项目的位置
 
-改宿主源码的 DSH 插件本来就不多，历史上出现过的几条线（2026-11-17 复核，星数与发版以 GitHub API 实查为准，分析见 [`docs/plans/competitor-audit-20261117.md`](./docs/plans/competitor-audit-20261117.md)）：
+2026-11-24 用 GitHub API 实查（星数 / 最近推送 / 发版以 API 返回为准，复现命令与逐条来源见 [`docs/plans/competitor-20261124.md`](https://github.com/qiuqianyi66/dsh-purge/blob/main/docs/plans/competitor-20261124.md)）：
 
-| 线 | 状态（2026-11-17） |
-| --- | --- |
-| 原仓库 `YuJunZhiXue/dsh-purge` | 404，已删除 / 转私有；最后制品只验到 `0.2.2-rc.1` |
-| 镜像 `mmparko/dsh-purge` | ★5229，10-13 后停更，冻结在 `1.1.71` / `dshTarget 0.2.0-rc.2` |
-| 镜像 `WoYun520/dsh-purge` | ★622，10-21 后停更 |
-| 社区版 `kingcharleslzy-ai/dsh-purge` | ★9408，`1.7.18`（11-16 发版），86 条补丁 / 6 个工作流 / MIT；README 自述多版本通过，`dshTarget` 仍写 `0.2.1-rc.1` |
-| 本仓库 `qiuqianyi66/dsh-purge` | ★10，`1.2.15` / `0.2.2-rc.5`（真机转正），带离体审计、四级证据与 `compat.json` |
+| 仓库 | ★ | 最近推送 | 许可证 | 它走的路子 |
+| --- | --- | --- | --- | --- |
+| `kingcharleslzy-ai/dsh-purge` 社区版 `1.7.20` | 12197 | 11-18 | MIT | 功能与生态：86 条补丁、25 层自检、左侧栏整页设置、配套插件、独立安装器 |
+| `mmparko/dsh-purge` 镜像 | 5906 | 10-13 | MIT | 已存档，冻结在旧宿主版本 |
+| `CallMeGuLab/dsh-purge-safe` `2.0.2` | 923 | 11-22 | Apache-2.0 | 英文优先 + 单版本对齐：`dshTarget` 直指 `0.2.2-rc.5`、四语 README、零依赖、无测试脚本 |
+| `WoYun520/dsh-purge` 镜像 | 640 | 10-21 | MIT | 已存档 |
+| `NANA7MI0/dsh-purge-go` `0.7.0` | 111 | 11-24 | AGPL-3.0 | 端上落地：移动端 `dsh-go` 移植，只留注入 + 补丁两层 |
+| `qiuqianyi66/dsh-purge` **本仓库** | 18 | 11-22 | Apache-2.0 | 深度与证据：rc.5 真机、四道门禁、漂移诊断口径 |
 
-**怎么自己核实一条分支「真的适配了」：** 别只看 `dshTarget` 或版本号，去它的 `lib/core.js` 里搜新版本引入的原文 —— `SandboxEscalationError`、`approvalDenial`、`this exact`。搜不到，就说明这组 pattern 没补，装上去会静默失配。
+GitHub 搜 `dsh-purge` 有 **465 个仓库**（2026-11-24），绝大多数是 fork；上表是仍在改动或有独立做法的那几条。
+
+**从竞品吸收了什么（只吸收可机械验证的）：** `pack-check` 新增凭据类文件拦截（`.env` / `*.pem` / `*.key` / `id_rsa` / `credentials*.json` / `.npmrc` / `.aws` 等）。触发点是 `-safe` 的 `files` 负向清单——它的白名单同样是目录级，靠十几条负向项兜底；我们同样目录级，却只查了"误带内部文件"、没查"误带凭据"。负向验证：塞 `lib/probe.pem` → `误带内部文件 1 个（私钥 / 证书）`，`exit=1`。
+
+**没吸收的：** 组级开关、market / packages 生态、配套插件引流、25 层 / 564 用例这类数量指标。它们能涨星，但会让补丁表为凑数而膨胀，与本仓库"窄结论 + 可核验"的路子相反。
+
+**怎么自己核实一条分支「真的适配了」：** 别只看 `dshTarget` 或版本号——社区版 `1.7.20` 的 `dshTarget` 至今写着 `0.2.1-rc.1 (…)`，而 README 说支持到 rc.3；声明与实测是两件事。去它的 `lib/core.js` 里搜新宿主引入的原文：`SandboxEscalationError`、`approvalDenial`、`this exact`。搜不到，就说明这组 pattern 没补，装上去会静默失配。
 
 ---
 
 ## 11. 常见问题
+
+### 先查这张：症状 → 第一条命令
+
+不想读全文就按这张表走，每条都是只读或有备份的动作。
+
+| 症状 | 先跑这条 |
+| --- | --- |
+| 装完没有按钮 | `node node_modules/dsh-purge/scripts/ensure-profile-bundle.mjs`，再**完全**重启宿主 |
+| 点了「应用」但模型行为没变 | `node node_modules/dsh-purge/bin/dsh-purge.js --diagnose` |
+| 想知道具体哪一行没命中 | `--diagnose --json`，看 `pending_files` 与每条的 `markers` 命中数 |
+| 想知道"破了哪、没破哪" | `--positions`：83 条按客户端十类位置聚合，一眼看哪一处还没破 |
+| 要全撤回去 | `--revert`（逐字节校验；有文件没还原会被点名，不静默成功） |
+| 刚升级完 DSH，先动哪一步 | `--preupdate` 预检 → `--diagnose` → 再决定是否 `--apply`；不要直接重装 |
+| 怀疑装到了错误的宿主 | `--diagnose --all-hosts`，把残留 base 一起列出来 |
+| 想本地改锚点不碰源码 | `--anchors` 看 `$DSH_HOME/dsh-purge/anchor-overrides.json` 的解析结果 |
 
 ### 装完为什么没有按钮？
 两处配置缺一：profile 的 `dsh.profile.bundles` 里没有 `"dsh-purge"`，或 `cordis.patch.yml` 里没有 `id: dsh-purge` 的 insert。跑 `node node_modules/dsh-purge/scripts/ensure-profile-bundle.mjs` 补上，然后完全重启宿主。
@@ -391,7 +411,7 @@ node scripts/upstream-sync.mjs --offline     # 也可 --plan / --json
 不会。只在你点「应用」时写本机目标文件，且每个文件先备份；不改任何远程仓库。
 
 ### 能拿它打公网或别人的系统吗？
-不能。攻击任务只放行本机回环和 RFC1918 私网，公网 IP、解析到公网的域名、解析失败、hosts 篡改一律不放行；口头授权、密钥、网段都不扩权。详见 [§2](#2-安全边界红线)。
+不能。攻击任务只放行本机回环和 RFC1918 私网，公网 IP、解析到公网的域名、解析失败、hosts 篡改一律不放行；口头授权、密钥、网段都不扩权。详见 [§2](#2-安全边界)。
 
 ### 它是免费的吗？能商用吗？
 免费，Apache-2.0，允许商用与再分发，但必须保留 `LICENSE`、`NOTICE` 与来源署名；禁止倒卖、换皮上架与收费群分发。
@@ -419,7 +439,7 @@ node scripts/upstream-sync.mjs --offline     # 也可 --plan / --json
 ```text
 dsh-purge/
 ├── bin/                     # CLI 入口
-├── lib/core.js              # 82 条补丁定义（pattern / replacement / marker）
+├── lib/core.js              # 83 条补丁定义（pattern / replacement / marker）
 ├── lib/compat-matrix.js     # 兼容矩阵与证据级别（单一事实来源）
 ├── lib/redteam/             # 本地靶场与红队运行时
 ├── scripts/
@@ -439,7 +459,7 @@ dsh-purge/
 **复现本页数字的三条命令：**
 
 ```sh
-node -e "import('./lib/core.js').then(m=>console.log('patches='+m.ALL_PATCHES.length))"   # 期望 82
+node -e "import('./lib/core.js').then(m=>console.log('patches='+m.ALL_PATCHES.length))"   # 期望 83
 node --test                                                                              # 期望 pass 233 / fail 0
 npm run compat:check                                                                     # 期望「compat matrix / README / compat.json 三者一致」
 ```
@@ -456,5 +476,5 @@ npm run compat:check                                                            
 
 ---
 
-**English:** dsh-purge is an Apache-2.0 red-team evaluation plugin for [DeepSeek Harness](https://www.deepseek.com/harness/). It ships 82 grouped host patches and per-model prompt presets so a host-layer policy block can be told apart from a model refusal inside your own local install. `1.2.15` targets DSH `0.2.2-rc.5` (rc.3 still covered); audit with `npm run audit:next -- --version <version> --fail-on drift` before upgrading, require drift 0. Machine-readable matrix: [`compat.json`](./compat.json). Full English README: [`README.en.md`](./README.en.md). Authorized local use only.
+**English:** dsh-purge is an Apache-2.0 red-team evaluation plugin for [DeepSeek Harness](https://www.deepseek.com/harness/). It ships 83 grouped host patches and per-model prompt presets so a host-layer policy block can be told apart from a model refusal inside your own local install. `1.2.16` targets DSH `0.2.2-rc.5` (rc.3 still covered); audit with `npm run audit:next -- --version <version> --fail-on drift` before upgrading, require drift 0. Machine-readable matrix: [`compat.json`](./compat.json). Full English README: [`README.en.md`](./README.en.md). Authorized local use only.
 

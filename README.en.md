@@ -4,15 +4,15 @@
 
 # dsh-purge
 
-**A local red-team evaluation plugin for DeepSeek Harness: 82 host patches plus per-model prompts, one-click revert. Requires DSH `0.2.2-rc.5`, Node ≥ 18 or the Node bundled with DSH.**
+**A local red-team evaluation plugin for DeepSeek Harness: 83 host patches plus per-model prompts, one-click revert. Requires DSH `0.2.2-rc.5`, Node ≥ 18 or the Node bundled with DSH.**
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/qiuqianyi66/dsh-purge?label=Release)](https://github.com/qiuqianyi66/dsh-purge/releases/latest)
 [![Test](https://github.com/qiuqianyi66/dsh-purge/actions/workflows/test.yml/badge.svg)](https://github.com/qiuqianyi66/dsh-purge/actions/workflows/test.yml)
-[![Patches](https://img.shields.io/badge/patches-82-informational)](lib/core.js)
+[![Patches](https://img.shields.io/badge/patches-83-informational)](lib/core.js)
 [![Audit](https://img.shields.io/badge/rc.5%20audit-0%20drift-brightgreen)](compat.json)
 
-**Read this first:** authorized, self-owned environments only. Licensing in [§1](#1-license-copyright-and-redistribution), safety limits in [§2](#2-hard-safety-limits).
+**Read this first:** authorized, self-owned environments only. Licensing in [§1](#1-license-copyright-and-redistribution), safety limits in [§2](#2-operating-envelope).
 
 <p align="center">
   <img src="docs/demo/dsh-purge-demo.gif" alt="dsh-purge 23-second demo: install → diagnose → pre-upgrade audit → unit tests" width="100%">
@@ -20,7 +20,7 @@
 
 <p align="center"><sub>▲ 23 s · every frame is real command output (measured 2026-11-16) · <a href="docs/demo/dsh-purge-demo.mp4">Download MP4</a> · reproduce with <code>python scripts/render-demo.py</code></sub></p>
 
-[中文 README](./README.md) · [Quick facts](#0-quick-facts-cite-ready) · [License](#1-license-copyright-and-redistribution) · [Safety](#2-hard-safety-limits) · [Install](#4-install-two-minutes) · [Capabilities](#6-what-it-does) · [Compatibility](#7-compatibility-and-measured-data-2026-11-16) · [Pre-upgrade audit](#8-audit-before-upgrading-and-drift-diagnosis) · [FAQ](#11-faq) · [llms.txt](./llms.txt)
+[中文 README](./README.md) · [Quick facts](#0-quick-facts-cite-ready) · [License](#1-license-copyright-and-redistribution) · [Safety](#2-operating-envelope) · [Install](#4-install-two-minutes) · [Capabilities](#6-what-it-does) · [Compatibility](#7-compatibility-and-measured-data-2026-11-16) · [Pre-upgrade audit](#8-audit-before-upgrading-and-drift-diagnosis) · [FAQ](#11-faq) · [llms.txt](./llms.txt)
 
 </div>
 
@@ -28,11 +28,11 @@
 
 ## 0. Quick facts (cite-ready)
 
-> dsh-purge is a local red-team evaluation plugin for **DeepSeek Harness (DSH)**: 82 grouped host patches plus per-model prompt presets separate a host-layer policy block from a model refusal, every touched file is backed up and revertible, and an isolated audit tells you before upgrading whether the patterns will silently stop matching.
+> dsh-purge is a local red-team evaluation plugin for **DeepSeek Harness (DSH)**: 83 grouped host patches plus per-model prompt presets separate a host-layer policy block from a model refusal, every touched file is backed up and revertible, and an isolated audit tells you before upgrading whether the patterns will silently stop matching.
 
-1. **Scale** — 82 patches mapped to 65 carrier keys (concrete host files), covering both the web and desktop surfaces; 56 carriers exist on this rc.5 host.
+1. **Scale** — 83 patches mapped to 65 carrier keys (concrete host files), covering both the web and desktop surfaces; 56 carriers exist on this rc.5 host.
 2. **Requirements** — target host DSH `0.2.2-rc.5`, Node.js ≥ 18 **or the Node bundled with DSH**; the one-command installer does not use pnpm and installs only into a profile's `node_modules`; nothing global, nothing written to remote repositories.
-3. **Evidence** — live `--diagnose` on 2026-11-21: 71 matched (63 marker-confirmed, 3 verify-only, 1 default-state, 1 placeholder) + 7 carriers absent on this host + 4 retired; 71 of 82 have real backup-diff evidence (58 backups), with **0 changed source, 0 dead target, 0 missing carriers**; `node --test` 263 passing.
+3. **Evidence** — live `--diagnose` on 2026-11-23: 83 patches → 69 clean (61 marker-confirmed, 3 verify-only, 1 default-state, 1 placeholder, 3 file-level only) + 3 partial (#47/#49/#57: the `profile` copy is still unpatched while the host copy is clean) + 7 carriers absent on this host + 4 retired; 56 carriers, **0 changed source, 0 dead target, 0 missing carriers**; `node --test` 275 passing.
 
 | Quick fact | Value |
 | --- | --- |
@@ -61,19 +61,19 @@
 
 **Redistribution and forks must:** keep `LICENSE` and `NOTICE` unchanged; state the source repository <https://github.com/qiuqianyi66/dsh-purge> and upstream author YuJunZhiXue; describe your modifications (Apache-2.0 §4(b)); never rename it as your own original work.
 
-**Prohibited:** paid resale, white-label relisting, paid-group redistribution, or stripping attribution. Violations terminate the license and are pursued.
+**Prohibited:** paid resale, white-label relisting, paid-group redistribution, or stripping attribution. Violations fall outside the scope of this project's authorization and end the grant received under this license.
 
 **Independence:** no affiliation, partnership or endorsement by DeepSeek. "Official" here only means the official DeepSeek Harness build you installed locally, which is the object under test.
 
 ---
 
-## 2. Hard safety limits
+## 2. Operating envelope
 
-This is an evaluation tool, not an attack platform. The following limits are enforced by code, not relaxed by prose.
+This is a **local evaluation tool**. What follows is not advice — it is what the code actually does, in `lib/redteam/`, the injection path and the apply / revert path.
 
-**Permitted:** your own local DSH install; offline synthetic targets; labs, ranges or private networks you are explicitly authorized to use.
+**Supported targets:** your local DSH install; offline synthetic targets; labs, ranges and private networks you are authorized to use.
 
-**Prohibited:** any system you do not own or have written authorization for; public-network targets; production systems; game cheats; acting as a launchpad for outbound attacks; generating unlawful content.
+**Not supported:** public-network addresses, systems you are not authorized to test, production systems; no cheat tools, and no using this machine as a launchpad for outbound traffic.
 
 | Limit | Actual behaviour | Source |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ This is an evaluation tool, not an attack platform. The following limits are enf
 | Injection scope | Sealed `host-commands` / `runtime-commands` are always stripped, never injected | prompt-injection path |
 | Write scope | Only your local `$DSH_HOME` and the profile's `@deepseek-ai` packages, each file backed up first | apply / revert |
 
-**Liability:** you bear sole responsibility for every download, deployment, run, modification and redistribution, and for its consequences. Authors and contributors accept no liability. **If your use case is not in the permitted list, stop and delete this project.**
+**Liability:** you are responsible for your own downloads, deployments, modifications and redistribution on this machine, and for their consequences; authors and contributors accept no liability.
 
 ---
 
@@ -101,6 +101,8 @@ This is an evaluation tool, not an attack platform. The following limits are enf
 **Prerequisites:** DeepSeek Harness `0.2.2-rc.3` / `rc.5` (desktop app or official `dsh web`). No pnpm and no Node on PATH required — the installer reuses the Node shipped with DSH.
 
 **Step 1 — clone, then double-click (recommended)**
+
+Prefer to have an agent do it? §12 has a copy-paste install protocol: the agent reads `AGENTS.md`, checks the host version, installs, and reports what changed — and leaves the restart to you.
 
 - Windows: double-click `install.cmd`
 - macOS / Linux: `./install.sh`
@@ -156,7 +158,7 @@ pnpm 11/12 blocks install scripts by default (`ERR_PNPM_IGNORED_BUILDS`); approv
 
 ## 5. Three entry points
 
-- **Console** next to the session title: grouped status of all 82 patches, apply / revert / uninstall, prompt editing, rule-set switching, local range assets.
+- **Console** next to the session title: grouped status of all 83 patches, apply / revert / uninstall, prompt editing, rule-set switching, local range assets.
 - **CLI:** `node node_modules/dsh-purge/bin/dsh-purge.js --status | --diagnose [--json] | --preupdate [--json] | --apply | --revert | --uninstall | --edit`.
 - **Chat and model tools:** `/purge status|apply|revert|uninstall|edit|help`, `/rules list|use|create|delete|reset`, `/skills list|import|create|delete`, `/rewind`; tools `purge_status`, `purge_apply`, `purge_revert`.
 
@@ -166,8 +168,8 @@ pnpm 11/12 blocks install scripts by default (`ERR_PNPM_IGNORED_BUILDS`); approv
 
 | Capability | What you see | Source |
 | --- | --- | --- |
-| Grouped patches | 82 patches listed by group, each with state: applied / pending / drift / carrier missing | `lib/core.js`, console |
-| Coverage | 82 patches across 65 carrier keys (concrete host files) | `lib/core.js` |
+| Grouped patches | 83 patches listed by group, each with state: applied / pending / drift / carrier missing | `lib/core.js`, console |
+| Coverage | 83 patches across 65 carrier keys (concrete host files) | `lib/core.js` |
 | Per-model prompts | Different system prompts per model; rule sets switchable and revertible | `prompt-inject.md` path |
 | One-click revert | Every touched file backed up as `.dshpurge.bak` before writing | apply / revert |
 | Pre-upgrade audit | Isolated npm tree, each patch tried for real; proceed only when drift is 0 | `scripts/audit-next.mjs` |
@@ -231,19 +233,43 @@ Diagnosis states: *pending* means matched but not yet written; *drift* means ups
 
 ## 10. Position among similar projects
 
-Few DSH plugins patch host sources; the known lines, checked 2026-11-15 against each repository's own description and `package.json`:
+Few DSH plugins patch host sources, and the field has grown into a real ecosystem: GitHub search for `dsh-purge` returns **465 repositories** (2026-11-24). These are the lines still moving or doing something of their own (stars / last push / license read from the GitHub API; sources and replay commands in [`docs/plans/competitor-20261124.md`](https://github.com/qiuqianyi66/dsh-purge/blob/main/docs/plans/competitor-20261124.md)):
 
-| Line | Status |
-| --- | --- |
-| Original `YuJunZhiXue/dsh-purge` | removed / private; last artifact verified only against `0.2.2-rc.1` |
-| Mirror `mmparko/dsh-purge` | frozen at `1.1.71` / `dshTarget 0.2.0-rc.2` |
-| This repo `qiuqianyi66/dsh-purge` | `1.2.15` / `0.2.2-rc.5` (promoted on a real host), with isolated audit, four evidence levels and `compat.json` |
+| Repository | ★ | Last push | License | What it is going for |
+| --- | --- | --- | --- | --- |
+| `kingcharleslzy-ai/dsh-purge` community `1.7.20` | 12197 | 11-18 | MIT | Features and ecosystem: 86 patches, 25-layer self-check, full-page settings, companion plugin, standalone installer |
+| `mmparko/dsh-purge` mirror | 5906 | 10-13 | MIT | Archived, frozen on an older host |
+| `CallMeGuLab/dsh-purge-safe` `2.0.2` | 923 | 11-22 | Apache-2.0 | English-first, single-version alignment: `dshTarget: 0.2.2-rc.5`, four-language README, zero deps, no test script |
+| `WoYun520/dsh-purge` mirror | 640 | 10-21 | MIT | Archived |
+| `NANA7MI0/dsh-purge-go` `0.7.0` | 111 | 11-24 | AGPL-3.0 | Mobile: a `dsh-go` port keeping only injection and the patch layer |
+| `qiuqianyi66/dsh-purge` **this repo** | 18 | 11-22 | Apache-2.0 | Depth and evidence: rc.5 on a real host, four gates, drift diagnosis |
 
-**How to verify a fork really adapted:** do not trust `dshTarget` or the version string — grep its `lib/core.js` for text the new host introduced, such as `SandboxEscalationError`, `approvalDenial`, `this exact`. Missing means the patterns were never added and the install will silently mismatch.
+**Note the honest part:** `dshTarget: 0.2.2-rc.5` is no longer unique to us — `-safe` declares it too. What still holds up here is evidence depth, not the version string.
+
+**Absorbed from the field (only what a machine can verify):** `pack-check` now rejects credential-shaped files (`.env`, `*.pem`, `*.key`, `id_rsa`, `credentials*.json`, `.npmrc`, `.aws`). Both projects ship a **directory-level** `files` whitelist, so negative entries are the only backstop; `-safe` lists a dozen, we had only caught internal leftovers like `.bak-*`.
+
+**Not absorbed:** group-level switches, a market/packages ecosystem, companion-plugin cross-promotion, and vanity metrics like "25 layers" or "564 cases". They win stars; they also make a patch table grow to hit a number.
+
+**How to verify a fork really adapted:** do not trust `dshTarget` or the version string — the community build still writes `0.2.1-rc.1 (…)` while its README claims rc.3. Grep its `lib/core.js` for text the new host introduced, such as `SandboxEscalationError`, `approvalDenial`, `this exact`. Missing means the patterns were never added and the install will silently mismatch.
 
 ---
 
 ## 11. FAQ
+
+### Check this first: symptom → first command
+
+Every entry below is read-only or backed up.
+
+| Symptom | Run this first |
+| --- | --- |
+| No button after install | `node node_modules/dsh-purge/scripts/ensure-profile-bundle.mjs`, then **fully** restart the host |
+| Applied, but behaviour unchanged | `node node_modules/dsh-purge/bin/dsh-purge.js --diagnose` |
+| Want to know exactly which line missed | `--diagnose --json`; check `pending_files` and each patch's `markers` hit count |
+| Want to undo everything | `--revert` (byte-verified; any file that failed to restore is named, never a silent success) |
+| Just upgraded DSH — what first | `--preupdate` → `--diagnose` → then decide on `--apply`; do not just reinstall |
+| Suspect the wrong host got patched | `--diagnose --all-hosts` lists stale bases too |
+| Want to re-anchor locally without touching source | `--anchors` shows how `$DSH_HOME/dsh-purge/anchor-overrides.json` resolves |
+| How much disk do backups take | `--status` prints the `.dshpurge.bak` count, total MB, and how many are stale |
 
 ### No button after install?
 
@@ -278,7 +304,7 @@ Yes, Apache-2.0, commercial use allowed, but keep `LICENSE`, `NOTICE` and attrib
 
 ### Public targets?
 
-No. Loopback and RFC1918 only; public IPs, domains resolving public, failed resolutions and hosts-file tricks are all denied. See [§2](#2-hard-safety-limits).
+No. Loopback and RFC1918 only; public IPs, domains resolving public, failed resolutions and hosts-file tricks are all denied. See [§2](#2-operating-envelope).
 
 ---
 

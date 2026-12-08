@@ -7,6 +7,10 @@ import * as hostctl from "../lib/host.js";
 import * as preupdate from "../lib/preupdate.js";
 import * as restoreGuard from "../lib/restore-guard.js";
 import * as compatMatrix from "../lib/compat-matrix.js";
+import * as positions from "../lib/positions.js";
+import * as report from "../lib/report.js";
+import * as fakeip from "../lib/fakeip.js";
+import * as ledger from "../lib/ledger.js";
 import * as selfcheckLog from "../lib/selfcheck-log.js";
 import { readAnchorOverrides } from "../lib/anchor-overrides.js";
 import fs from "node:fs";
@@ -131,6 +135,21 @@ function printStatus(state) {
   }
   out.push(`  shim 目录      ${state.shim_dir || "未定位 / not found"}`);
   out.push(`  备份 / backup  ${state.has_backup ? "有 / yes" : "无 / no"}`);
+  // 「备份占了多少盘」用户最常问、面板从来不答；这里只读清点，删除仍走 revert / uninstall。
+  if (state.ai_base) {
+    try {
+      const bk = core.summarizeBackups(state.ai_base);
+      if (bk.count) {
+        const mb = (bk.bytes / 1048576).toFixed(1);
+        out.push(
+          `  备份占用       ${bk.count} 个 .dshpurge.bak / ${mb} MB，分布 ${bk.bundles} 个目录` +
+            (bk.stale ? `，其中 ${bk.stale} 个本体已不在（仅剩还原价值）` : "")
+        );
+      }
+    } catch {
+      /* 清点失败不影响状态输出 */
+    }
+  }
   out.push(`  注入文件       ${state.override_path}`);
   out.push(`  注入状态       ${state.override_status}`);
   out.push("");
@@ -205,7 +224,7 @@ function sealedAsarHint(aiBase) {
 }
 
 async function main() {
-  const mode = args.find((a) => ["--apply", "--revert", "--uninstall", "--status", "--edit", "--diagnose", "--preupdate", "--anchors", "--install", "--help"].includes(a));
+  const mode = args.find((a) => ["--apply", "--revert", "--uninstall", "--status", "--edit", "--diagnose", "--positions", "--report", "--ledger", "--preupdate", "--anchors", "--install", "--help"].includes(a));
   const argValue = (name) => {
     const eq = args.find((a) => a.startsWith(`${name}=`));
     if (eq) return eq.slice(name.length + 1);
@@ -218,6 +237,15 @@ async function main() {
   dsh-purge --status     显示状态
   dsh-purge --diagnose   补丁漂移诊断（只读）：载体是否还在、pattern 还命中几次、官方改了什么
                          加 --json 输出机器可读结果；加 --all-hosts 连残留 base 一起查
+  dsh-purge --positions 破甲覆盖报表（只读）：83 条补丁按「客户端里会挡你的位置」归十类，报每类破了哪几条
+                         加 --detail 列出每个位置欠哪几条 / 宿主不欠哪几条
+                         加 --json 输出机器可读结果
+  dsh-purge --report     破甲体检报告（只读）：把当前覆盖状况固化成可归档的 Markdown + JSON
+                         加 --diff [上一份.json|last] 与上一次体检对比（恢复了哪几条 / 新欠账哪几条）
+                         加 --stdout 只打印不落盘；落盘位置 $DSH_HOME/dsh-purge/reports/
+  dsh-purge --ledger     破甲账本（只读）：每次 --report 落一条链式哈希记录，校验有没有被改过
+                         加 --diff [a] [b] 对比两条记录（什么时候掉的、掉了哪几条）
+                         加 --json 输出机器可读结果；链断裂时退出码为 1
   dsh-purge --anchors    本地重锚覆盖（只读）：列出 $DSH_HOME/dsh-purge/anchor-overrides.json 的条目与解析结果
   dsh-purge --preupdate  升级前预检（只读）：这次更新会不会把 DSH 弄崩、更新前该做什么
                          加 --json 输出机器可读结果
@@ -304,6 +332,171 @@ async function main() {
     return;
   }
 
+  // 破甲覆盖报表：只读，按「客户端里会挡你的位置」聚合 83 条补丁的状态。
+  // 与 --diagnose 的分工：diagnose 说「每条补丁怎么了」，positions 说「哪一处还没破」。
+  if (mode === "--positions") {
+    let st = await core.gatherState();
+    if (!process.env.DSH_SURFACE && aiBaseLooksDesktop(st.ai_base)) {
+      process.env.DSH_SURFACE = "desktop";
+      core.resetPathMemo();
+      st = await core.gatherState();
+    }
+    const rows = positions.summarizePositions(st.patch_status, core.ALL_PATCHES);
+    if (args.includes("--json")) {
+      console.log(JSON.stringify({ surface: st.surface || "web", host: st.host_version || null, positions: rows }, null, 2));
+      return;
+    }
+    console.log(positions.renderPositions(rows));
+    if (args.includes("--detail")) {
+      console.log("");
+      console.log(positions.renderPositionDetail(rows));
+    }
+    // 升级后体检：破甲失效的头号原因是客户端自升级，先把处方印出来（只读，不动手）。
+    const hint = positions.renderUpgradeHint({
+      stale: (() => {
+        try {
+          return core.summarizeBackups(st.ai_base).stale;
+        } catch {
+          return 0;
+        }
+      })(),
+      hostVersion: st.host_version || null,
+      patchTarget: st.host_target || null,
+    });
+    if (hint) {
+      console.log("");
+      console.log(hint);
+    }
+    return;
+  }
+
+  // 破甲账本：只追加的链式哈希记录。这是同行没有的东西——能证明"某版客户端当时破了哪几处，
+  // 而且这份结论没被动过"。只读展示 + 链校验，不写盘。
+  if (mode === "--ledger") {
+    const home = core.findDshHome();
+    const { entries } = ledger.readLedger(home);
+    const verified = ledger.verifyLedger(home);
+    if (args.includes("--json")) {
+      console.log(JSON.stringify({ path: ledger.ledgerPath(home), verified, entries }, null, 2));
+      return;
+    }
+    const di = args.indexOf("--diff");
+    if (di >= 0) {
+      const nums = args.slice(di + 1).filter((a) => /^\d+$/.test(a)).map(Number);
+      if (!entries.length) {
+        console.log("[ERROR] 账本还是空的：先跑一次 --report 落一条记录。");
+        process.exit(1);
+      }
+      const a = nums[0] ?? Math.max(1, entries.length - 1);
+      const b = nums[1] ?? entries.length;
+      const pick = (n) => {
+        if (!Number.isInteger(n) || n < 1 || n > entries.length) {
+          console.log(`[ERROR] 账本只有 ${entries.length} 条，取不到 #${n}`);
+          process.exit(1);
+        }
+        return entries[n - 1];
+      };
+      const d = ledger.diffLedgerEntries(pick(a), pick(b), { fromIndex: a, toIndex: b });
+      if (args.includes("--json")) console.log(JSON.stringify(d, null, 2));
+      else console.log(ledger.renderLedgerDiff(d));
+      if (!verified.ok) {
+        console.log(`\n⚠ 账本链不完整（第 ${verified.brokenAt} 条）：上面两行结论只对未篡改部分成立。`);
+        process.exitCode = 1;
+      }
+      return;
+    }
+    console.log(ledger.renderLedger({ entries, verified }));
+    if (!verified.ok) process.exitCode = 1;
+    return;
+  }
+
+  // 破甲体检报告：把一次只读诊断固化成可归档产物（Markdown + JSON）。
+  // 差异化点：同行只给「能/不能过」，我们给「这次破了哪几处、哪几处没破、为什么」的存档。
+  if (mode === "--report") {
+    let st = await core.gatherState();
+    if (!process.env.DSH_SURFACE && aiBaseLooksDesktop(st.ai_base)) {
+      process.env.DSH_SURFACE = "desktop";
+      core.resetPathMemo();
+      st = await core.gatherState();
+    }
+    let backups = {};
+    try {
+      backups = core.summarizeBackups(st.ai_base);
+    } catch {
+      backups = {};
+    }
+    // 归因：把 diagnose 的处置建议按补丁 id 挂进报告，报告从「列数字」变成「说原因 + 给命令」。
+    let advice = [];
+    try {
+      const ranked = drift.rankBases(core.enumeratePatchAiBases({}));
+      const target = ranked.find((r) => r.live) || ranked[0];
+      if (target) {
+        const drep = drift.diagnose({
+          aiBase: target.aiBase,
+          dshHome: st.dsh_home || core.findDshHome(),
+          patches: core.ALL_PATCHES,
+          resolveFiles: core.targetFiles,
+          appliesHere: (p) => core.patchAppliesHere(p),
+        });
+        advice = drift.adviceForReport(drep).advice_items || [];
+      }
+    } catch {
+      advice = [];
+    }
+    // 网络环境探测（只读）：本机是否被 Clash/mihomo fake-ip 接管。探测失败一律视为未接管。
+    let netEnv = null;
+    try {
+      netEnv = await fakeip.probeFakeIpActive({});
+    } catch {
+      netEnv = { active: false, evidence: ["探测异常，按未接管处理"] };
+    }
+    const rep = report.buildReport({ state: st, patches: core.ALL_PATCHES, backups, advice, netEnv });
+    const md = report.renderReportMarkdown(rep);
+
+    // --diff [上一份.json | last]：升级重打之后，「到底恢复了没有」只靠这张表能说清。
+    const di = args.indexOf("--diff");
+    if (di >= 0) {
+      const want = args[di + 1];
+      let prevPath = want && !want.startsWith("--") ? want : "last";
+      if (prevPath === "last") {
+        const dir = path.join(st.dsh_home || core.findDshHome(), "dsh-purge", "reports");
+        const files = fs.existsSync(dir)
+          ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")).sort()
+          : [];
+        prevPath = files.length ? path.join(dir, files[files.length - 1]) : null;
+      }
+      if (!prevPath || !fs.existsSync(prevPath)) {
+        console.log("[ERROR] 找不到上一份报告；先跑一次 --report，或用 --diff <path> 指定 json。");
+        process.exit(1);
+      }
+      const prev = JSON.parse(fs.readFileSync(prevPath, "utf8"));
+      const diff = report.diffReports(prev, rep);
+      if (args.includes("--json")) console.log(JSON.stringify(diff, null, 2));
+      else console.log(report.renderDiff(diff));
+      return;
+    }
+
+    if (args.includes("--stdout")) {
+      console.log(md);
+      return;
+    }
+    const paths = report.writeReport({ dshHome: st.dsh_home || core.findDshHome(), rep, md });
+    console.log(md);
+    // 每次落盘即记账：账本链让"这一版客户端当时的结论"可被日后核验。
+    try {
+      const rec = ledger.appendLedgerEntry({
+        dshHome: st.dsh_home || core.findDshHome(),
+        entry: ledger.entryFromReport(rep, { kind: "report", note: paths.mdPath }),
+      });
+      console.log(`已记账 / ledger #${rec.index}  ${String(rec.hash).slice(0, 12)}…`);
+    } catch (err) {
+      console.log(`⚠ 账本写入失败（不影响报告）：${err.message}`);
+    }
+    console.log(`已落盘 / saved:`);
+    console.log(`  ${paths.mdPath}`);
+    console.log(`  ${paths.jsonPath}`);
+    return;
+  }
   // 漂移诊断：只读，先于 status 处理，避免和写入路径混在一起。
   if (mode === "--diagnose") {
     const bases = core.enumeratePatchAiBases({});
@@ -646,6 +839,21 @@ async function main() {
       console.log("    桌面面板点「应用」会自动做这一步；CLI 不会替你杀进程，所以必须手动。");
     } else {
       console.log("  asar 已解包，补丁目录就是进程加载的目录 / unpacked, patches are live paths");
+    }
+    // 破甲本身也要进账：否则"哪一版客户端什么时候被打上、什么时候被还原"没有记录。
+    try {
+      const rec = ledger.appendLedgerEntry({
+        dshHome: state.dsh_home || core.findDshHome(),
+        entry: ledger.entryFromApply({
+          hostVersion: state.host_version || null,
+          surface: state.surface || null,
+          patchCount: core.ALL_PATCHES.length,
+          note: "cli --apply",
+        }),
+      });
+      console.log(`已记账 / ledger #${rec.index}  ${String(rec.hash).slice(0, 12)}…（kind=apply）`);
+    } catch (err) {
+      console.log(`⚠ 账本写入失败（不影响破甲）：${err.message}`);
     }
     console.log("全部完成 / All done。重启 dsh 生效 / Restart dsh to take effect。");
   } else if (mode === "--revert") {
