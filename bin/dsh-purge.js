@@ -350,6 +350,7 @@ async function cliSelfcheck(args) {
   console.log(
     `  探针      ${probeNow ? `已启用 [${probeNow.nonce}]（发一条消息，看回复是否回显）` : "未启用（dsh-purge probe new 开启）"}`
   );
+  console.log("  口径      补丁行按状态标记，诊断行按 --diagnose 的原文探测；两者不一致时以诊断行为准（--status 有完整对账）");
   console.log(
     `  结论      ${verdict === "ok" ? "✓ 就绪：0 项需处理" : verdict === "no-host" ? "✗ 没找到宿主 base（先 --diagnose 看定位）" : `✗ 有 ${actionNeeded} 项需处理（跑 --diagnose 看明细）`}`
   );
