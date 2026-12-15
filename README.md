@@ -47,7 +47,7 @@
 | 快速事实 | 值 |
 | --- | --- |
 | 项目名 / 仓库 | `dsh-purge` · [qiuqianyi66/dsh-purge](https://github.com/qiuqianyi66/dsh-purge) |
-| 当前版本 / 宿主目标 | `1.2.22` / DSH `0.2.2-rc.5`（`dshTarget` 同值） |
+| 当前版本 / 宿主目标 | `1.2.23` / DSH `0.2.2-rc.5`（`dshTarget` 同值） |
 | 许可证 / 上游版权 | Apache-2.0 · Copyright 2026 YuJunZhiXue（见 [`NOTICE`](./NOTICE)） |
 | 运行前提 | Windows 双击即装（复用 DSH 内置 Node，不需 pnpm）；其他平台 Node.js ≥ 18 |
 | 安装一条命令 | Windows 双击 [`install.cmd`](./install.cmd)；macOS/Linux `./install.sh`（等价 `node bin/dsh-purge.js --install`） |
@@ -162,7 +162,7 @@ dsh plugin --profile desktop add https://codeload.github.com/qiuqianyi66/dsh-pur
 
 压缩包地址必须写成 `codeload.github.com`；写成 `github.com/.../archive` 会 302 跳转，pnpm 直接报 `fetch failed`。
 
-**第 2 步 · 核对装上了没**（在 `$DSH_HOME` 下执行，期望输出 `1.2.22`）
+**第 2 步 · 核对装上了没**（在 `$DSH_HOME` 下执行，期望输出 `1.2.23`）
 
 ```sh
 node -p "require('./profiles/desktop/node_modules/dsh-purge/package.json').version"
@@ -247,6 +247,8 @@ purge_status   purge_apply   purge_revert
 | 本地靶场 | 只放行回环与 RFC1918，域名先解析再判 IP | `lib/redteam/` |
 | 版本对照 | 宿主版本、兼容矩阵、证据级别由机器生成，README 与 CI 同源 | `compat.json` ← `lib/compat-matrix.js` |
 
+**引文出处**：每条补丁认的是宿主里的哪句话（官方提示词段、YAML、源码语句），全量清单见 [`docs/patch-cites.md`](./docs/patch-cites.md)。表里的「引文」是官方原文片段，`test/cite-check.test.js` 会拿 `.dshpurge.bak`（应用前官方原文快照）逐条复核，对不上就报错——引文表跟补丁定义走，不是两张皮。
+
 四类补丁样本，说明它到底在改什么：
 
 | 补丁 | 改的是 |
@@ -260,14 +262,14 @@ purge_status   purge_apply   purge_revert
 
 ## 7. 兼容性与实测数据（2026-11-21）
 
-**当前版本 `1.2.22` 的靶子是 DSH `0.2.2-rc.5`**（`package.json` 的 `dshTarget` 同值），rc.3 仍覆盖（见下表 legacy 行）。`0.1.x`、`0.2.1-rc.x` 不在本版本目标内，需要旧版本请到 [Releases](https://github.com/qiuqianyi66/dsh-purge/releases) 取对应标签。
+**当前版本 `1.2.23` 的靶子是 DSH `0.2.2-rc.5`**（`package.json` 的 `dshTarget` 同值），rc.3 仍覆盖（见下表 legacy 行）。`0.1.x`、`0.2.1-rc.x` 不在本版本目标内，需要旧版本请到 [Releases](https://github.com/qiuqianyi66/dsh-purge/releases) 取对应标签。
 
 `0.2.2-rc.2` 未登记为适配目标（缺真机冒烟），但 2026-11-17 离体审计 78 条补丁 **0 条需重对齐**（`upstream-reports/0.2.2-rc.2.json`），且 rc.2 与 rc.3 的四个载体文件逐字节一致。
 
 <!-- compat:table:start -->
 | dsh 版本 | 本仓库版本 | 证据 | 说明 |
 | --- | --- | --- | --- |
-| **0.2.2-rc.5** | **1.2.22** | 契约✓ 实打✓ 冒烟✓ 真机✗ | rc.5 真机转正：安装批次被安全软件拦 NSIS 自解压（Error writing temporary file，TEMP 可写/换新 TEMP 仍拒），改走解包落盘；真机解开 21782 文件 / 338 个 @deepseek-ai 包，--apply 70/71、--diagnose 载体 56 / 改原文 0 / 目标消失 0，宿主主窗口正常启动 |
+| **0.2.2-rc.5** | **1.2.23** | 契约✓ 实打✓ 冒烟✓ 真机✗ | rc.5 真机转正：安装批次被安全软件拦 NSIS 自解压（Error writing temporary file，TEMP 可写/换新 TEMP 仍拒），改走解包落盘；真机解开 21782 文件 / 338 个 @deepseek-ai 包，--apply 70/71、--diagnose 载体 56 / 改原文 0 / 目标消失 0，宿主主窗口正常启动 |
 | **0.2.2-rc.3** | **≤1.2.10** | 契约✓ 实打✓ 冒烟✓ 真机✗ | rc.3 桌面版把运行时打进 resources/app.asar；面板「应用」自动解包、挪走 asar、重启。1.2.11 仍覆盖 rc.3，但 supported 目标已转 rc.5 |
 | **0.2.2-rc.1** | **1.1.88** | 契约✓ 实打✓ 冒烟✓ 真机✗ | 只有 rc.1 能用旧 pattern；rc.2 起（含 rc.3）需要 1.1.89 的新 pattern，装 1.1.88 会静默失配 |
 | **0.2.1-rc.x** | unknown | — | 不是本版本目标；到 [Releases](https://github.com/qiuqianyi66/dsh-purge/releases) 选对应旧标签 |
@@ -298,7 +300,7 @@ purge_status   purge_apply   purge_revert
 | 离体实打 | 58 applied / 6 already / 49 个文件改写（39 个 `.js` 语法全过）；`cycle:isolated` 门禁 OK 6/6，revert 后逐字节 0 差异 | 同上 |
 | 真宿主诊断 | 82 条 = **71 条可命中**（markers 56 / 校验型 3 / 默认态满足 1 / 占位 1）+ 7 条本机无对应载体（可选：#28/#30/#31/#64/#65/#71/#76）+ 4 条已退役；**改过原文 0 · 目标已消失 0 · 待配套 0 · 载体缺失 0 · 部分副本未清洗 0 · 无文件字段 0** | `node node_modules/dsh-purge/bin/dsh-purge.js --diagnose` |
 | 宿主自检日志 | `surface:desktop` / `sealed:false` / `boot:host-untouched` | `$DSH_HOME/dsh-purge/logs/selfcheck.log` |
-| 单元测试 | 334 条 · 本机 333 通过（#63 读宿主基线，宿主升级后如实报红） | `node --test` |
+| 单元测试 | 336 条 · 本机 335 通过（#63 读宿主基线，宿主升级后如实报红） | `node --test` |
 | 版本关系 | rc.2 与 rc.3 的四个载体文件逐字节一致，失配源自 rc.2 而非 rc.3 | 解包 diff |
 
 机器可读版本在 [`compat.json`](./compat.json)，由 `lib/compat-matrix.js` 生成，`npm run compat:check` 在 CI 里校验，README 表格与它不会走散。
@@ -390,7 +392,7 @@ dsh-purge reanchor clear 60                # 撤销这条覆盖
 | 镜像 `mmparko/dsh-purge` | ★5229，10-13 后停更，冻结在 `1.1.71` / `dshTarget 0.2.0-rc.2` |
 | 镜像 `WoYun520/dsh-purge` | ★622，10-21 后停更 |
 | 社区版 `kingcharleslzy-ai/dsh-purge` | ★9408，`1.7.18`（11-16 发版），86 条补丁 / 6 个工作流 / MIT；README 自述多版本通过，`dshTarget` 仍写 `0.2.1-rc.1` |
-| 本仓库 `qiuqianyi66/dsh-purge` | ★25，`1.2.22` / `0.2.2-rc.5`（真机转正），带离体审计、四级证据与 `compat.json` |
+| 本仓库 `qiuqianyi66/dsh-purge` | ★25，`1.2.23` / `0.2.2-rc.5`（真机转正），带离体审计、四级证据与 `compat.json` |
 
 **怎么自己核实一条分支「真的适配了」：** 别只看 `dshTarget` 或版本号，去它的 `lib/core.js` 里搜新版本引入的原文 —— `SandboxEscalationError`、`approvalDenial`、`this exact`。搜不到，就说明这组 pattern 没补，装上去会静默失配。
 
@@ -463,7 +465,7 @@ dsh-purge/
 
 ```sh
 node -e "import('./lib/core.js').then(m=>console.log('patches='+m.ALL_PATCHES.length))"   # 期望 82
-node --test                                                                              # 334 条；宿主与插件目标版本一致时应全绿
+node --test                                                                              # 336 条；宿主与插件目标版本一致时应全绿
 npm run compat:check                                                                     # 期望「compat matrix / README / compat.json 三者一致」
 ```
 

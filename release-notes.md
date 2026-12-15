@@ -1,3 +1,14 @@
+# 1.2.23
+
+## 中文
+
+- **引文出处清单**（`docs/patch-cites.md`）：82 条补丁逐条给出「出处（官方提示词段 / YAML / 源码语句）+ 官方原文片段」，四层分组（提示词 / 代码 / 工具 / 兼容）。`test/cite-check.test.js` 拿 `.dshpurge.bak`（应用前官方原文快照）逐条复核，对不上就报错——引文表跟补丁定义走，不是两张皮。
+- **selfcheck --json 补 probe 字段**（active / nonce / at）：CLI 与面板看同一个事实。`test/selfcheck-probe.test.js` 验证。
+
+## English
+
+- **Citation ledger** (`docs/patch-cites.md`): every one of the 82 patches now names its source (official prompt section / YAML / source statement) plus the official original snippet, grouped into four layers (prompt / code / tools / compat). `test/cite-check.test.js` re-verifies each quote against `.dshpurge.bak` (the pre-apply official snapshot) and fails on mismatch — the cite table tracks the patch definitions, it is not a decorative copy.
+- **`selfcheck --json` now carries a `probe` field** (active / nonce / at): CLI and panel share one fact. Verified by `test/selfcheck-probe.test.js`.
 # 1.2.22
 
 ## 中文

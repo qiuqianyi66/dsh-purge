@@ -90,7 +90,7 @@ node node_modules/dsh-purge/bin/dsh-purge.js probe new
 
 ## 8. 版本与兼容
 
-- 目标宿主见 `package.json` 的 `dshTarget` / `dshTargets`；当前 `1.2.22` → DSH `0.2.2-rc.5`（rc.3 legacy）。
+- 目标宿主见 `package.json` 的 `dshTarget` / `dshTargets`；当前 `1.2.23` → DSH `0.2.2-rc.5`（rc.3 legacy）。
 - 四级证据（契约 / 实打 / 冒烟 / 真机）见 `compat.json`，`npm run compat:check` 校验 README 表格与它一致。
 - 宿主版本不在目标内时 `selfcheck` 会明确写「未适配」，不会假装支持。
 
