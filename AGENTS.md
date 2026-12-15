@@ -5,7 +5,7 @@
 
 ## 0. 30 秒版本
 
-- 这是 **DeepSeek Harness（DSH）的本机红队评测插件**：82 条分组宿主补丁 + 按模型替换的提示词。
+- 这是 **DeepSeek Harness（DSH）的本机红队评测插件**：82 条分组宿主补丁 + 按模型替换的提示词。显示名 **解甲**，技术标识 `dsh-purge`（包名 / 仓库 / CLI / 路由 / 状态目录都不变）。
 - 只允许在**使用者自有、已获授权**的本机环境使用；攻击任务只放行回环与 RFC1918（`lib/net-scope.js` 强制）。
 - 安装：`node bin/dsh-purge.js --install`（或 Windows 双击 `install.cmd`，macOS/Linux `./install.sh`）。
 - 应用：`--apply`。**应用后必须完全重启宿主**才会生效。
@@ -47,6 +47,7 @@ node node_modules/dsh-purge/bin/dsh-purge.js selfcheck      # 确认就绪
 | `rollback <id> [--dry-run] [--yes] [--json]` | 回滚到某代快照；写前自动留 pre-restore 快照 | 0/1 |
 | `usage [--json]` / `prune [--keep N] [--yes] [--json]` | 快照占用 / 清理最旧（默认只预览） | 0 |
 | `probe new \| show \| clear [--json]` | 运行时探针（30 分钟 TTL） | 0 |
+| `reanchor list \| show <id> \| apply <id> --lines a-b [--index n] [--replace text] [--yes] \| clear <id>` | 漂移重锚：候选行号 → 唯一性校验 → 写 `anchor-overrides.json`（默认只预览） | 0/1 |
 
 旧版 `--flag` 入口全部保留；子命令是新增，不替代旧入口。
 
@@ -89,7 +90,7 @@ node node_modules/dsh-purge/bin/dsh-purge.js probe new
 
 ## 8. 版本与兼容
 
-- 目标宿主见 `package.json` 的 `dshTarget` / `dshTargets`；当前 `1.2.21` → DSH `0.2.2-rc.5`（rc.3 legacy）。
+- 目标宿主见 `package.json` 的 `dshTarget` / `dshTargets`；当前 `1.2.22` → DSH `0.2.2-rc.5`（rc.3 legacy）。
 - 四级证据（契约 / 实打 / 冒烟 / 真机）见 `compat.json`，`npm run compat:check` 校验 README 表格与它一致。
 - 宿主版本不在目标内时 `selfcheck` 会明确写「未适配」，不会假装支持。
 

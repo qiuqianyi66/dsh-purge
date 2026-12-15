@@ -9,11 +9,12 @@ import * as restoreGuard from "../lib/restore-guard.js";
 import * as compatMatrix from "../lib/compat-matrix.js";
 import * as selfcheckLog from "../lib/selfcheck-log.js";
 import * as selfcheckPanel from "../lib/selfcheck-panel.js";
-import { readAnchorOverrides } from "../lib/anchor-overrides.js";
+import { readAnchorOverrides, writeAnchorOverride, clearAnchorOverride } from "../lib/anchor-overrides.js";
 import { createSnapshot, listSnapshots, pruneSnapshots, DEFAULT_KEEP, DEFAULT_MAX_BYTES } from "../lib/snapshot.js";
 import { restoreSnapshot, inspectSnapshots } from "../lib/snapshot-restore.js";
 import { readHistory, appendHistory } from "../lib/history.js";
 import * as probe from "../lib/probe.js";
+import * as reanchor from "../lib/reanchor.js";
 import { pluginVersion } from "../lib/backup-hook.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -215,7 +216,7 @@ function sealedAsarHint(aiBase) {
 // 子命令入口（一条命令给结论）：dsh-purge <selfcheck|audit|snapshots|rollback|
 // usage|prune|probe>。旧版 --flag 入口全部保留，不破坏现有脚本。
 // ---------------------------------------------------------------------------
-const SUBCOMMANDS = new Set(["selfcheck", "audit", "snapshots", "rollback", "usage", "prune", "probe"]);
+const SUBCOMMANDS = new Set(["selfcheck", "audit", "snapshots", "rollback", "usage", "prune", "probe", "reanchor"]);
 
 function humanBytes(n) {
   const v = Number(n) || 0;
@@ -604,6 +605,281 @@ function cliProbe(args) {
   console.log("  用法      发一条消息，看模型回复最后是否单独一行原样输出这个 nonce。");
 }
 
+// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// reanchor：把「漂移的补丁 + 宿主新原文」重新钉成一条本地锚点。
+// list / show / apply / clear 四步；apply 默认只预览，--yes 才写 anchor-overrides.json。
+// 报告按需懒算：clear 与「带 --file 的 apply」不触发整机诊断（否则每次要几十秒）。
+// ---------------------------------------------------------------------------
+const anchorHead = (p) => String(p).slice(0, 72).replace(/\n/g, "\\n");
+
+function reanchorPatternsOf(patch) {
+  const reps = Array.isArray(patch?.replacements)
+    ? patch.replacements
+    : (patch?.patterns ?? []).map((pat) => ({ pattern: pat, replace: patch.replace }));
+  const out = [];
+  for (let i = 0; i < reps.length; i += 1) {
+    const rep = reps[i] || {};
+    const pats = Array.isArray(rep.pattern) ? rep.pattern : rep.pattern ? [rep.pattern] : [];
+    for (let k = 0; k < pats.length; k += 1) {
+      const replace = Array.isArray(rep.replace) ? rep.replace[k] ?? "" : rep.replace ?? "";
+      out.push({ index: i, sub: k, pattern: pats[k], head: anchorHead(pats[k]), replace: String(replace) });
+    }
+  }
+  return out;
+}
+
+async function reanchorReport() {
+  const ranked = drift.rankBases(core.enumeratePatchAiBases({}));
+  const live = ranked.find((r) => r.live) || ranked[0];
+  if (!live) return null;
+  return drift.diagnose({
+    aiBase: live.aiBase,
+    dshHome: core.findDshHome(),
+    patches: core.ALL_PATCHES,
+    resolveFiles: core.targetFiles,
+    appliesHere: (p) => core.patchAppliesHere(p),
+  });
+}
+
+function cliReanchor(args) {
+  const sub = String(args[0] || "list").toLowerCase();
+  const rest = args.slice(1);
+  const jsonOut = rest.includes("--json");
+  const val = (name) => {
+    const i = rest.indexOf(name);
+    return i >= 0 && rest[i + 1] && !rest[i + 1].startsWith("--") ? rest[i + 1] : "";
+  };
+  const idArg = rest.find((a) => /^\d+$/.test(a) || /^#\d+$/.test(a));
+  const id = idArg ? Number(String(idArg).replace("#", "")) : NaN;
+
+  return (async () => {
+    const dshHome = core.findDshHome();
+    let repCache = null;
+    const getRep = async () => {
+      if (!repCache) repCache = await reanchorReport();
+      return repCache;
+    };
+    const rowsOf = (rep) => [...rep.drifted, ...rep.dead_target];
+
+    if (sub === "list") {
+      const rep = await getRep();
+      if (!rep) {
+        console.error("[ERROR] 没找到可诊断的宿主 base，无法重锚。先跑 dsh-purge --diagnose 看定位。");
+        process.exitCode = 1;
+        return;
+      }
+      const rows = rowsOf(rep);
+      if (jsonOut) {
+        console.log(JSON.stringify({
+          ok: true,
+          aiBase: rep.aiBase,
+          drifted: rows.map((e) => ({
+            id: e.id,
+            name: e.name,
+            carriers: (e.carriers || []).map((c) => ({ key: c.key, fp: c.fp, exists: Boolean(c.exists) })),
+          })),
+        }, null, 2));
+        return;
+      }
+      if (!rows.length) {
+        console.log("没有漂移或目标消失的补丁，不需要重锚。");
+        return;
+      }
+      console.log(`dsh-purge 重锚候选 / reanchor list（${rows.length} 条）`);
+      for (const e of rows) {
+        const carriers = (e.carriers || []).filter((c) => c.exists && c.fp);
+        console.log(`  #${e.id} ${e.name}`);
+        for (const c of carriers) console.log(`      载体 ${c.key} → ${c.fp}`);
+      }
+      console.log("  下一步：dsh-purge reanchor show <id> 看候选行号");
+      return;
+    }
+
+    if (!Number.isInteger(id)) {
+      console.error("用法：dsh-purge reanchor list | show <id> | apply <id> --lines a-b [--index n] [--replace text] [--yes] | clear <id> [--index n]");
+      process.exitCode = 1;
+      return;
+    }
+
+    if (sub === "show") {
+      const rep = await getRep();
+      if (!rep) {
+        console.error("[ERROR] 没找到可诊断的宿主 base，无法重锚。先跑 dsh-purge --diagnose 看定位。");
+        process.exitCode = 1;
+        return;
+      }
+      const entry = rowsOf(rep).find((e) => e.id === id);
+      if (!entry) {
+        console.error(`没有漂移或目标消失的补丁 #${id}（先跑 dsh-purge reanchor list 看有哪些）`);
+        process.exitCode = 1;
+        return;
+      }
+      const patch = core.ALL_PATCHES.find((p) => p.id === id);
+      const pats = patch ? reanchorPatternsOf(patch) : [];
+      const out = { ok: true, id, name: entry.name, carriers: [] };
+      for (const c of entry.carriers || []) {
+        if (!c.exists || !c.fp) continue;
+        const text = reanchor.readForSuggest(c.fp).text;
+        const misses = (c.hits || []).filter((h) => h.hits === 0);
+        const carrierOut = { key: c.key, fp: c.fp, misses: [] };
+        for (const m of misses) {
+          const hit = pats.find((p) => p.head === m.head);
+          const wins = hit ? reanchor.candidateWindows({ text, pattern: hit.pattern, limit: 3 }) : [];
+          carrierOut.misses.push({ head: m.head, index: hit ? hit.index : null, suggestions: wins });
+        }
+        out.carriers.push(carrierOut);
+      }
+      if (jsonOut) {
+        console.log(JSON.stringify(out, null, 2));
+        return;
+      }
+      console.log(`dsh-purge 重锚候选 / reanchor show #${id} ${entry.name}`);
+      for (const c of out.carriers) {
+        console.log(`  载体 ${c.key}  ${c.fp}`);
+        for (const m of c.misses) {
+          console.log(`    ✗ 未命中：${m.head}`);
+          if (!m.suggestions.length) console.log("      （没找到相似行：官方可能整段重写了，改 pattern 也没用，考虑重写这条补丁）");
+          for (const s of m.suggestions) {
+            console.log(`      候选 ${s.startLine}-${s.endLine}  score ${s.score}  ${s.preview}`);
+          }
+          const best = m.suggestions[0];
+          if (best) {
+            console.log(`      采用：dsh-purge reanchor apply ${id} --lines ${best.startLine}-${best.endLine}${m.index != null ? ` --index ${m.index}` : ""}`);
+          }
+        }
+      }
+      return;
+    }
+
+    if (sub === "apply") {
+      const linesArg = val("--lines");
+      const mm = /^(\d+)\s*-\s*(\d+)$/.exec(linesArg);
+      if (!mm) {
+        console.error("需要 --lines a-b（行号从 1 开始，闭区间）。先看 dsh-purge reanchor show <id> 给的候选。");
+        process.exitCode = 1;
+        return;
+      }
+      const from = Number(mm[1]);
+      const to = Number(mm[2]);
+      let file = val("--file");
+      if (!file) {
+        const rep = await getRep();
+        if (!rep) {
+          console.error("[ERROR] 没找到可诊断的宿主 base，无法重锚。先跑 dsh-purge --diagnose 看定位。");
+          process.exitCode = 1;
+          return;
+        }
+        const entry = rowsOf(rep).find((e) => e.id === id);
+        const carriers = (entry?.carriers || []).filter((c) => c.exists && c.fp);
+        const withMiss = carriers.find((c) => (c.hits || []).some((h) => h.hits === 0));
+        file = (withMiss || carriers[0] || {}).fp || "";
+      }
+      if (!file) {
+        console.error("找不到载体文件：用 --file <路径> 指定。");
+        process.exitCode = 1;
+        return;
+      }
+      let text = "";
+      try {
+        text = fs.readFileSync(file, "utf8");
+      } catch (e) {
+        console.error(`读不到 ${file}：${(e && e.message) || e}`);
+        process.exitCode = 1;
+        return;
+      }
+      const candidate = reanchor.sliceLines(text, from, to);
+      if (!candidate.trim()) {
+        console.error(`第 ${from}-${to} 行取出来是空的，换个范围。`);
+        process.exitCode = 1;
+        return;
+      }
+      const seen = reanchor.countOccurrences(text, candidate);
+      if (seen !== 1) {
+        console.error(`这段在文件里出现 ${seen} 次，锚点必须唯一。用 --lines 缩小范围。`);
+        process.exitCode = 1;
+        return;
+      }
+      const patch = core.ALL_PATCHES.find((p) => p.id === id);
+      const pats = patch ? reanchorPatternsOf(patch) : [];
+      const idxFlag = val("--index");
+      let hit = null;
+      if (idxFlag !== "") hit = pats.find((p) => p.index === Number(idxFlag)) || null;
+      if (!hit && repCache) {
+        // 没指定 --index 时，挑「真正没命中的那条 pattern」对应的替换体。
+        const entry = rowsOf(repCache).find((e) => e.id === id);
+        const missHeads = new Set();
+        for (const c of entry?.carriers || []) for (const h of c.hits || []) if (h.hits === 0) missHeads.add(h.head);
+        hit = pats.find((p) => missHeads.has(p.head)) || pats[0] || null;
+      }
+      if (!hit) hit = pats[0] || null;
+      const replacement = val("--replace") || (hit ? hit.replace : "");
+      if (!replacement.trim()) {
+        console.error('这条补丁没有可复用的替换文本：用 --replace "<替换后的文本>" 给一个。');
+        process.exitCode = 1;
+        return;
+      }
+      const preview = {
+        ok: true,
+        id,
+        file,
+        lines: `${from}-${to}`,
+        pattern: candidate.slice(0, 400),
+        replacement: replacement.slice(0, 400),
+        index: hit ? hit.index : null,
+        wouldWrite: path.join(dshHome, "dsh-purge", "anchor-overrides.json"),
+      };
+      if (!rest.includes("--yes")) {
+        if (jsonOut) console.log(JSON.stringify({ dryRun: true, ...preview }, null, 2));
+        else {
+          console.log(`dsh-purge 重锚预览 / reanchor apply #${id}（还没写）`);
+          console.log(`  文件    ${file}`);
+          console.log(`  行      ${from}-${to}（唯一命中 ✓）`);
+          console.log(`  新锚点  ${preview.pattern.split("\n")[0].slice(0, 100)}`);
+          console.log(`  替换为  ${preview.replacement.split("\n")[0].slice(0, 100)}`);
+          console.log(`  确认无误后加 --yes 写入 ${preview.wouldWrite}`);
+        }
+        return;
+      }
+      const w = writeAnchorOverride(dshHome, id, {
+        pattern: candidate,
+        replacement,
+        note: `reanchor ${new Date().toISOString().slice(0, 10)}`,
+      });
+      if (!w.ok) {
+        console.error(`写覆盖失败：${w.reason}`);
+        process.exitCode = 1;
+        return;
+      }
+      if (jsonOut) {
+        console.log(JSON.stringify({ ...preview, dryRun: false, written: w }, null, 2));
+        return;
+      }
+      console.log(`✓ 已写入本地重锚覆盖（#${id}，第 ${from}-${to} 行）：${w.path}`);
+      console.log("  再跑一次 dsh-purge --diagnose 确认这条补丁回到「可命中」；删掉 anchor-overrides.json 即恢复原状。");
+      return;
+    }
+
+    if (sub === "clear") {
+      const idxFlag = val("--index");
+      const r = clearAnchorOverride(dshHome, id, idxFlag === "" ? undefined : Number(idxFlag));
+      if (jsonOut) {
+        console.log(JSON.stringify(r, null, 2));
+        return;
+      }
+      if (!r.ok) {
+        console.error(`清除失败：${r.reason}`);
+        process.exitCode = 1;
+        return;
+      }
+      console.log(r.removed ? `已删除 #${id} 的 ${r.removed} 条重锚覆盖。` : `#${id} 没有重锚覆盖。`);
+      return;
+    }
+
+    console.error("用法：dsh-purge reanchor list | show <id> | apply <id> --lines a-b [--index n] [--replace text] [--yes] | clear <id> [--index n]");
+    process.exitCode = 1;
+  })();
+}
 async function main() {
   const mode = args.find((a) => ["--apply", "--revert", "--uninstall", "--status", "--edit", "--diagnose", "--preupdate", "--anchors", "--install", "--help"].includes(a));
   const argValue = (name) => {
@@ -624,6 +900,7 @@ async function main() {
     if (sub === "usage") return cliUsage(rest);
     if (sub === "prune") return cliPrune(rest);
     if (sub === "probe") return cliProbe(rest);
+    if (sub === "reanchor") return cliReanchor(rest);
   }
 
   if (mode === "--help" || args.includes("-h")) {
@@ -652,7 +929,9 @@ async function main() {
   dsh-purge rollback <id> [--dry-run] [--yes]  回滚到某代快照（写前自动留 pre-restore 快照）
   dsh-purge usage [--json]                快照占用
   dsh-purge prune [--keep N] [--yes]      清理最旧快照（默认只预览）
-  dsh-purge probe new | show | clear      运行时探针：模型回显 nonce = 注入真的到达了模型`);
+  dsh-purge probe new | show | clear      运行时探针：模型回显 nonce = 注入真的到达了模型
+  dsh-purge reanchor list | show <id> | apply <id> --lines a-b [--index n] [--replace text] [--yes] | clear <id>
+                                          漂移重锚：给候选行号 → 校验唯一 → 写 anchor-overrides.json`);
     return;
   }
 

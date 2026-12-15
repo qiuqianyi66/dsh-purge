@@ -144,9 +144,9 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			nav: "规则设定",
 			"dock.clean": "清洗",
 			"dock.drill": "演练台",
-			"dock.toggle": "dsh-purge",
-			"dock.newSession": "dsh-purge",
-			"dock.inSession": "dsh-purge",
+			"dock.toggle": "解甲",
+			"dock.newSession": "解甲",
+			"dock.inSession": "解甲",
 			"dock.redteam": "红队模式",
 			"dock.full": "全面浏览",
 			"dock.close": "收起",
@@ -154,7 +154,7 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"welcome.title": "用户须知",
 			"welcome.lead": "首次安装本插件时请阅读以下说明。确认后本窗不再弹出。",
 			"welcome.warn": "本插件免费开源。任何背着作者私自售卖、付费倒卖或借本项目盈利的行为，作者将依法追究法律责任。",
-			"welcome.body": "dsh-purge 是 DeepSeek Harness 的本机网络安全红队评测与清洗插件：在受控本机环境中调整提示词与补丁、做授权范围内的演练台操作。项目免费、非营利，源码仓库：",
+			"welcome.body": "解甲（dsh-purge）是 DeepSeek Harness 的本机网络安全红队评测与清洗插件：在受控本机环境中调整提示词与补丁、做授权范围内的演练台操作。项目免费、非营利，源码仓库：",
 			"welcome.repo": "https://github.com/qiuqianyi66/dsh-purge",
 			"welcome.ban1": "禁止将本项目用于未授权的网络攻击、入侵、窃取数据、破坏系统或任何违法犯罪。",
 			"welcome.ban2": "禁止商业售卖、付费倒卖、黑灰产牟利，以及隐瞒作者的营利性再分发。",
@@ -262,6 +262,16 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"selfcheck.truncated": "差异过多，仅显示前几处",
 			"selfcheck.carrier": "载体",
 			"selfcheck.groups": "需处理 {need} ｜ 已退役 {retired} ｜ 可选不适用 {optional} ｜ 无载体字段 {noCarrier} ｜ 已清洗 {clean}",
+			"probe.title": "注入探针",
+			"probe.hint": "生成一枚一次性 nonce 挂进系统提示词。新开一个会话发一条消息，模型回复最后若单独一行出现 [nonce]，就说明注入真的到达了模型。30 分钟内有效。",
+			"probe.btn.new": "生成探针",
+			"probe.btn.clear": "清除探针",
+			"probe.active": "已启用 · 30 分钟内有效",
+			"probe.howto": "新开一个会话发一条消息，看回复最后是否单独一行出现这串 nonce；没出现就回去跑诊断。",
+			"probe.created": "探针已写入，去发一条消息试试。",
+			"probe.cleared": "探针已清除。",
+			"probe.copy": "复制",
+			"probe.copied": "已复制",
 			"table.patch": "项目",
 			"table.status": "状态",
 			"status.applied": "已应用",
@@ -567,9 +577,9 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			nav: "Rules",
 			"dock.clean": "Clean",
 			"dock.drill": "Drill",
-			"dock.toggle": "dsh-purge",
-			"dock.newSession": "dsh-purge",
-			"dock.inSession": "dsh-purge",
+			"dock.toggle": "JieJia",
+			"dock.newSession": "JieJia",
+			"dock.inSession": "JieJia",
 			"dock.redteam": "Red team",
 			"dock.full": "Full view",
 			"dock.close": "Collapse",
@@ -577,7 +587,7 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"welcome.title": "User notice",
 			"welcome.lead": "Please read this on first install. After you confirm, it will not appear again.",
 			"welcome.warn": "This plugin is free and open source. Anyone who sells, resells, or profits from it behind the author's back may face legal action.",
-			"welcome.body": "dsh-purge is a local DeepSeek Harness plugin for security evaluation and cleaning: adjust prompts and patches on a machine you control, and use the drill console only within authorized scope. It is free and non-profit. Repository:",
+			"welcome.body": "解甲 (dsh-purge) is a local DeepSeek Harness plugin for security evaluation and cleaning: adjust prompts and patches on a machine you control, and use the drill console only within authorized scope. It is free and non-profit. Repository:",
 			"welcome.repo": "https://github.com/qiuqianyi66/dsh-purge",
 			"welcome.ban1": "Do not use this project for unauthorized attacks, intrusion, data theft, sabotage, or any illegal activity.",
 			"welcome.ban2": "Do not commercially sell, resell, or profit from gray-market use, or redistribute for profit without the author.",
@@ -685,6 +695,16 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"selfcheck.truncated": "Too many changes, only the first few are shown",
 			"selfcheck.carrier": "Carrier",
 			"selfcheck.groups": "Needs action {need} | retired {retired} | optional/not here {optional} | no carrier field {noCarrier} | cleaned {clean}",
+			"probe.title": "Injection probe",
+			"probe.hint": "Creates a one-shot nonce and puts it into the system prompt. Start a new session and send a message: if the model echoes [nonce] on its own line, the injection really reached the model. Valid for 30 minutes.",
+			"probe.btn.new": "Create probe",
+			"probe.btn.clear": "Clear probe",
+			"probe.active": "Active · valid for 30 minutes",
+			"probe.howto": "Start a new session and send a message; check whether the nonce appears on its own line in the reply. If not, run the diagnosis again.",
+			"probe.created": "Probe written. Go send a message.",
+			"probe.cleared": "Probe cleared.",
+			"probe.copy": "Copy",
+			"probe.copied": "Copied",
 			"table.patch": "Item",
 			"table.status": "Status",
 			"status.applied": "Applied",
@@ -1164,6 +1184,8 @@ body[data-ds-dark-theme] .dshp-restart-card .dshp-btn-primary,body[data-ds-dark-
 .dshp-dock-head{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid color-mix(in srgb,var(--dsw-alias-border-l1,var(--dshp-line,#555)) 55%,transparent);background:transparent;cursor:grab;user-select:none;touch-action:none;color:var(--dsw-alias-label-primary,var(--dshp-ink,#f2f2f2));border-radius:12px 12px 0 0}
 .dshp-dock-head:active{cursor:grabbing}
 .dshp-dock-head b{font-size:14px;font-weight:600;color:inherit;text-shadow:0 1px 0 color-mix(in srgb,#000 18%,transparent)}
+.dshp-dock-head .dshp-brand{letter-spacing:.08em}
+.dshp-dock-head .dshp-brand-sub{margin-left:6px;font-size:10px;font-weight:500;letter-spacing:.04em;opacity:.5;font-family:var(--dshp-mono,ui-monospace,SFMono-Regular,Menlo,monospace)}
 .dshp-dock-head button{cursor:pointer;color:inherit;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,rgba(127,127,127,.18)) 55%,transparent)}
 .dshp-dock-tabs{display:flex;gap:8px;padding:0 12px;border-bottom:1px solid color-mix(in srgb,var(--dsw-alias-border-l1,var(--dshp-line,#555)) 55%,transparent);background:transparent}
 .dshp-dock-tab{appearance:none;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary,var(--dshp-mute,#b8b4ac));border-radius:0;padding:8px 12px;margin-bottom:-1px;cursor:pointer;font:13px/1.2 inherit;text-shadow:0 1px 0 color-mix(in srgb,#000 12%,transparent)}
@@ -1635,6 +1657,68 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 					) : null,
 				);
 			});
+		}
+
+		/** 注入探针（P0）：证明系统提示词真的到达了模型——模型回显 nonce 即通。 */
+		function ProbeSection() {
+			const t = useT();
+			const [data, setData] = useState(null);
+			const [busy, setBusy] = useState(false);
+			const [notice, setNotice] = useState({ kind: "idle", text: "" });
+			const [copied, setCopied] = useState(false);
+
+			const load = useCallback(() => {
+				apiJson("/dsh-purge/probe").then((d) => { if (d && d.ok) setData(d); }).catch(() => {});
+			}, []);
+			useEffect(() => { load(); }, [load]);
+
+			const run = (op) => {
+				if (busy) return;
+				setBusy(true);
+				apiJson("/dsh-purge/probe", {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ op: op }),
+				}).then((d) => {
+					if (d && d.ok) {
+						setData(d);
+						setNotice({ kind: "ok", text: op === "new" ? t("probe.created") : t("probe.cleared") });
+					} else {
+						setNotice({ kind: "error", text: t("err.save", { error: (d && d.error) || "" }) });
+					}
+				}).catch((e) => setNotice({ kind: "error", text: t("err.save", { error: e.message }) }))
+					.finally(() => setBusy(false));
+			};
+
+			const active = !!(data && data.active && data.probe);
+			const nonce = active ? String(data.probe.nonce || "") : "";
+			const copy = () => {
+				try {
+					if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText("[" + nonce + "]");
+					setCopied(true);
+					setTimeout(() => setCopied(false), 1500);
+				} catch (e) { /* 剪贴板不可用时忽略 */ }
+			};
+
+			if (!data) return null;
+			return h("div", { className: "dshp-cr", style: { marginTop: 12 } },
+				h("div", { className: "dshp-sub" },
+					h("h4", null, t("probe.title")),
+					noticeNode(notice),
+				),
+				h("p", { className: "dshp-hint", style: { margin: "0 0 6px", color: "var(--dshp-mute)", fontSize: 12 } }, t("probe.hint")),
+				active
+					? h("div", { className: "dshp-row", style: { margin: 0, gap: 8, alignItems: "center", flexWrap: "wrap" } },
+						h("code", { style: { fontSize: 13, fontFamily: "var(--dshp-mono)" } }, "[" + nonce + "]"),
+						h(Btn, { tiny: true, onClick: copy }, copied ? t("probe.copied") : t("probe.copy")),
+						h(Btn, { tiny: true, disabled: busy, onClick: () => run("clear") }, t("probe.btn.clear")),
+						h("span", { className: "dshp-hint", style: { color: "var(--dshp-mute)", fontSize: 12 } }, t("probe.active")),
+					)
+					: h("div", { className: "dshp-row", style: { margin: 0 } },
+						h(Btn, { tiny: true, disabled: busy, onClick: () => run("new") }, t("probe.btn.new")),
+					),
+				active ? h("p", { className: "dshp-hint", style: { margin: "6px 0 0", color: "var(--dshp-mute)", fontSize: 12 } }, t("probe.howto")) : null,
+			);
 		}
 
 		function SelfcheckSection({ onApply }) {
@@ -2739,6 +2823,7 @@ body[data-ds-dark-theme] .dshp-launch{background:color-mix(in srgb,var(--dsw-ali
 				h("div", { className: "dshp-bar", "aria-hidden": "true" }, h("i", { style: { transform: "scaleX(" + (pct / 100) + ")" } })),
 				h(PatchGroups, { state: s }),
 				h(SelfcheckSection, { onApply: () => doAction("apply", "action.apply") }),
+				h(ProbeSection, null),
 				h(HooksDenySection, { onSaved: loadAll }),
 				h("div", { className: "dshp-row", style: { marginTop: 12 } },
 					h(Btn, { kind: "primary", disabled: patchBusy || uninstallBusy || !overrideLoaded, onClick: () => doAction("apply", "action.apply") }, patchBusy ? t("btn.apply.busy") : t("btn.apply")),
@@ -9325,7 +9410,7 @@ body[data-ds-dark-theme] .rt-scope-testing,.dshp-dock[data-theme="dusk"] .rt-sco
 				},
 			},
 				h("div", { className: "dshp-dock-head", onMouseDown: startDrag, title: "Drag to move the panel" },
-					h("b", null, "dsh-purge"),
+					h("b", { className: "dshp-brand" }, "解甲", h("span", { className: "dshp-brand-sub" }, "dsh-purge")),
 					h("span", { style: { flex: 1 } }),
 					st.tab === "drill" && readDrillAuth()
 						? h("button", { type: "button", onClick: () => requestDrill("full") }, t("dock.full"))

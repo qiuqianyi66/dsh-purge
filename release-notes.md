@@ -1,3 +1,19 @@
+# 1.2.22
+
+## 中文
+
+- **显示名：解甲**（jiě jiǎ，取「卸甲」之意）。技术标识一律不变：包名 / 仓库 / CLI / `/dsh-purge/*` 路由 / `$DSH_HOME/dsh-purge/` 状态目录。面板 dock 头改为「解甲 dsh-purge」，侧栏按钮与欢迎语同步。
+- **探针进面板**：新增 `/dsh-purge/probe` 路由 + 清洗页「注入探针」卡——一键生成 nonce、复制、清除；模型回复里出现 `[nonce]` 即证明注入真的到达了模型。
+- **`reanchor` 写路径**（漂移补丁不再只能手抄 JSON）：`list` 列出漂移补丁与载体 → `show <id>` 在宿主文件里找最像旧 pattern 的连续行（给行号 + 相似度）→ `apply <id> --lines a-b [--index n] [--replace …] [--yes]` 校验唯一后写 `anchor-overrides.json` → `clear <id>` 撤销。默认只预览，`--yes` 才写。
+- **新模块**：`lib/reanchor.js`（候选搜索，纯函数）；`lib/anchor-overrides.js` 补 `writeAnchorOverride` / `clearAnchorOverride`。
+- 新增测试：`test/probe-surface.test.js`、`test/reanchor.test.js`。
+
+## English
+
+- **Display name: 解甲 (JieJia)**. Every technical identifier stays `dsh-purge`: package, repo, CLI, `/dsh-purge/*` routes and the `$DSH_HOME/dsh-purge/` state directory. The panel dock header now reads "解甲 dsh-purge"; sidebar label and welcome copy follow.
+- **Probe in the panel**: new `/dsh-purge/probe` route plus an "Injection probe" card on the clean page — create a nonce, copy it, clear it; seeing `[nonce]` in the model's reply proves the injection reached the model.
+- **`reanchor` write path**: `list` → `show <id>` (finds the lines most similar to the old pattern, with line numbers and a score) → `apply <id> --lines a-b [--index n] [--replace …] [--yes]` (checks uniqueness, then writes `anchor-overrides.json`) → `clear <id>`. Preview by default; only `--yes` writes.
+- New module `lib/reanchor.js`; `lib/anchor-overrides.js` gains `writeAnchorOverride` / `clearAnchorOverride`; new tests `test/probe-surface.test.js` and `test/reanchor.test.js`.
 # 1.2.21
 
 ## 中文
