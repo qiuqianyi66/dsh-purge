@@ -37,7 +37,7 @@
 | Quick fact | Value |
 | --- | --- |
 | Project / repository | `dsh-purge` · [qiuqianyi66/dsh-purge](https://github.com/qiuqianyi66/dsh-purge) |
-| Version / host target | `1.2.15` / DSH `0.2.2-rc.5` (same as `dshTarget`) |
+| Version / host target | `1.2.21` / DSH `0.2.2-rc.5` (same as `dshTarget`) |
 | License / upstream copyright | Apache-2.0 · Copyright 2026 YuJunZhiXue (see [`NOTICE`](./NOTICE)) |
 | Requirements | Windows: double-click, reuses DSH's bundled Node (no pnpm needed); other platforms: Node.js ≥ 18 |
 | One-command install | Windows: double-click [`install.cmd`](./install.cmd); macOS/Linux: `./install.sh` (same as `node bin/dsh-purge.js --install`) |
@@ -132,7 +132,7 @@ node node_modules/dsh-purge/bin/dsh-purge.js --preupdate         # pre-upgrade c
 # step 1 — install (use "desktop" for the desktop app, "web" for dsh web)
 dsh plugin --profile desktop add https://codeload.github.com/qiuqianyi66/dsh-purge/tar.gz/refs/heads/main
 
-# step 2 — confirm version (expect 1.2.15), run inside $DSH_HOME
+# step 2 — confirm version (expect 1.2.21), run inside $DSH_HOME
 node -p "require('./profiles/desktop/node_modules/dsh-purge/package.json').version"
 
 # step 3 — confirm the host will load it (must print true)
@@ -157,7 +157,7 @@ pnpm 11/12 blocks install scripts by default (`ERR_PNPM_IGNORED_BUILDS`); approv
 ## 5. Three entry points
 
 - **Console** next to the session title: grouped status of all 82 patches, apply / revert / uninstall, prompt editing, rule-set switching, local range assets.
-- **CLI:** `node node_modules/dsh-purge/bin/dsh-purge.js --status | --diagnose [--json] | --preupdate [--json] | --apply | --revert | --uninstall | --edit`.
+- **CLI:** `node node_modules/dsh-purge/bin/dsh-purge.js --status | --diagnose [--json] | --preupdate [--json] | --apply | --revert | --uninstall | --edit`; subcommands `selfcheck [--json]`, `audit [--limit N]`, `snapshots [--verify]`, `rollback <id> [--dry-run] [--yes]`, `usage`, `prune [--keep N] [--yes]`, `probe new|show|clear`.
 - **Chat and model tools:** `/purge status|apply|revert|uninstall|edit|help`, `/rules list|use|create|delete|reset`, `/skills list|import|create|delete`, `/rewind`; tools `purge_status`, `purge_apply`, `purge_revert`.
 
 ---
@@ -181,18 +181,18 @@ Sample of what a patch touches: #82 restores `DSH_PROFILE` when the desktop exe 
 
 ## 7. Compatibility and measured data (2026-11-21)
 
-Current release `1.2.15` targets DSH `0.2.2-rc.5` (same value as `dshTarget`); rc.3 stays covered as a legacy row. `0.1.x` and `0.2.1-rc.x` are out of scope for this version — pick an older tag from [Releases](https://github.com/qiuqianyi66/dsh-purge/releases).
+Current release `1.2.21` targets DSH `0.2.2-rc.5` (same value as `dshTarget`); rc.3 stays covered as a legacy row. `0.1.x` and `0.2.1-rc.x` are out of scope for this version — pick an older tag from [Releases](https://github.com/qiuqianyi66/dsh-purge/releases).
 
 | dsh version | This repo | Evidence | Notes |
 | --- | --- | --- | --- |
-| **0.2.2-rc.5** | **1.2.15** | contract ✓ / apply-sim ✓ / host smoke ✓ / device ✗ | Promoted on a real host: the official NSIS installer was blocked from writing its temp file by security software, so the payload was extracted and laid down directly; 21,782 files / 338 `@deepseek-ai` packages unpacked, `--apply` 70/71, `--diagnose` 56 carriers / 0 changed source / 0 dead target, main window boots normally |
-| **0.2.2-rc.3** | **≤1.2.10** | contract ✓ / apply-sim ✓ / host smoke ✓ / device ✗ | rc.3 desktop packs the runtime into `resources/app.asar`; Apply unpacks it, moves the asar aside and restarts. 1.2.15 still covers rc.3, but the supported target moved to rc.5 |
+| **0.2.2-rc.5** | **1.2.21** | contract ✓ / apply-sim ✓ / host smoke ✓ / device ✗ | Promoted on a real host: the official NSIS installer was blocked from writing its temp file by security software, so the payload was extracted and laid down directly; 21,782 files / 338 `@deepseek-ai` packages unpacked, `--apply` 70/71, `--diagnose` 56 carriers / 0 changed source / 0 dead target, main window boots normally |
+| **0.2.2-rc.3** | **≤1.2.10** | contract ✓ / apply-sim ✓ / host smoke ✓ / device ✗ | rc.3 desktop packs the runtime into `resources/app.asar`; Apply unpacks it, moves the asar aside and restarts. 1.2.11 still covers rc.3, but the supported target moved to rc.5 |
 | **0.2.2-rc.1** | **1.1.88** | contract ✓ / apply-sim ✓ / host smoke ✓ / device ✗ | Only rc.1 matches the old patterns; rc.2 and later need 1.1.89 patterns |
 | **0.2.1-rc.x** | unknown | — | Not a target of this version |
 | **0.2.0-rc.2** | **1.1.40+** | — | Older line, see Releases |
 | **0.1.7** | **1.1.39-** | — | Older line, see Releases |
 
-**Measured 2026-11-21 on a local Windows desktop `0.2.2-rc.5`:** isolated audit 45 carriers / 78 patches / 58 recognized / 6 verify-only / **drift 0** / 11 unaudited; full 338-package tree `cycle:isolated` gates 6/6, 55 applied / 0 failed / 46 reverted with 0 byte mismatch; live host `--apply` **70/71** cleaned, 0 pending; live `--diagnose` 56 carriers / 71 matched, **0 changed source, 0 dead target, 0 missing carrier, 0 partially-patched copies**, 7 optional carriers absent (expected); `node --test` **251 passing / 0 failing**. Machine-readable copy: [`compat.json`](./compat.json).
+**Measured 2026-11-21 on a local Windows desktop `0.2.2-rc.5`:** isolated audit 45 carriers / 78 patches / 58 recognized / 6 verify-only / **drift 0** / 11 unaudited; full 338-package tree `cycle:isolated` gates 6/6, 55 applied / 0 failed / 46 reverted with 0 byte mismatch; live host `--apply` **70/71** cleaned, 0 pending; live `--diagnose` 56 carriers / 71 matched, **0 changed source, 0 dead target, 0 missing carrier, 0 partially-patched copies**, 7 optional carriers absent (expected); `node --test` **325 tests, 324 passing on this machine** (#63 compares the live host baseline and goes red after a host upgrade). Machine-readable copy: [`compat.json`](./compat.json).
 
 **rc.3 desktop packaging, the one thing to know:** the runtime ships inside `resources/app.asar` (209,021,953 B), `resources/runtime` is empty and there is no plain `resources/app/dsh` tree. Electron reads the asar before a same-named directory, so patches must land in plain files and the asar must move out of the way — Apply does both and restarts the host; CLI `--apply` prints the manual rename step instead of killing your process. Since `1.1.90` the CLI also detects a desktop host from the `aiBase` path, so desktop-shell patches are no longer skipped in a plain Node process.
 
@@ -237,7 +237,7 @@ Few DSH plugins patch host sources; the known lines, checked 2026-11-15 against 
 | --- | --- |
 | Original `YuJunZhiXue/dsh-purge` | removed / private; last artifact verified only against `0.2.2-rc.1` |
 | Mirror `mmparko/dsh-purge` | frozen at `1.1.71` / `dshTarget 0.2.0-rc.2` |
-| This repo `qiuqianyi66/dsh-purge` | `1.2.15` / `0.2.2-rc.5` (promoted on a real host), with isolated audit, four evidence levels and `compat.json` |
+| This repo `qiuqianyi66/dsh-purge` | `1.2.21` / `0.2.2-rc.5` (promoted on a real host), with isolated audit, four evidence levels and `compat.json` |
 
 **How to verify a fork really adapted:** do not trust `dshTarget` or the version string — grep its `lib/core.js` for text the new host introduced, such as `SandboxEscalationError`, `approvalDenial`, `this exact`. Missing means the patterns were never added and the install will silently mismatch.
 

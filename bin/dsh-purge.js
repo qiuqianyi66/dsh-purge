@@ -8,7 +8,13 @@ import * as preupdate from "../lib/preupdate.js";
 import * as restoreGuard from "../lib/restore-guard.js";
 import * as compatMatrix from "../lib/compat-matrix.js";
 import * as selfcheckLog from "../lib/selfcheck-log.js";
+import * as selfcheckPanel from "../lib/selfcheck-panel.js";
 import { readAnchorOverrides } from "../lib/anchor-overrides.js";
+import { createSnapshot, listSnapshots, pruneSnapshots, DEFAULT_KEEP, DEFAULT_MAX_BYTES } from "../lib/snapshot.js";
+import { restoreSnapshot, inspectSnapshots } from "../lib/snapshot-restore.js";
+import { readHistory, appendHistory } from "../lib/history.js";
+import * as probe from "../lib/probe.js";
+import { pluginVersion } from "../lib/backup-hook.js";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -205,6 +211,398 @@ function sealedAsarHint(aiBase) {
   return fs.existsSync(asar) ? asar : "";
 }
 
+// ---------------------------------------------------------------------------
+// 子命令入口（一条命令给结论）：dsh-purge <selfcheck|audit|snapshots|rollback|
+// usage|prune|probe>。旧版 --flag 入口全部保留，不破坏现有脚本。
+// ---------------------------------------------------------------------------
+const SUBCOMMANDS = new Set(["selfcheck", "audit", "snapshots", "rollback", "usage", "prune", "probe"]);
+
+function humanBytes(n) {
+  const v = Number(n) || 0;
+  if (v >= 1024 ** 3) return `${(v / 1024 ** 3).toFixed(2)} GB`;
+  if (v >= 1024 ** 2) return `${(v / 1024 ** 2).toFixed(1)} MB`;
+  if (v >= 1024) return `${(v / 1024).toFixed(1)} KB`;
+  return `${v} B`;
+}
+
+/** 一屏结论：宿主 / 补丁 / 载体 / 快照 / 最近动作 / 探针，五层各给证据；有需处理项退出码 1。 */
+async function cliSelfcheck(args) {
+  const jsonOut = args.includes("--json");
+  const dshHome = core.findDshHome();
+  let state = await core.gatherState();
+  // 与 --status 同口径：桌面宿主按真实安装形态判一次（findAiBase 有 memo，换面后要 reset）。
+  if (!process.env.DSH_SURFACE && aiBaseLooksDesktop(state.ai_base)) {
+    process.env.DSH_SURFACE = "desktop";
+    core.resetPathMemo();
+    state = await core.gatherState();
+  }
+  const compat = core.compatLevelFromState(state);
+
+  let reports = [];
+  try {
+    const ranked = drift.rankBases(core.enumeratePatchAiBases({}));
+    const targets = ranked.filter((r) => r.live);
+    if (!process.env.DSH_SURFACE && targets.some((t) => aiBaseLooksDesktop(t.aiBase))) {
+      process.env.DSH_SURFACE = "desktop";
+    }
+    reports = targets.map((t) =>
+      drift.diagnose({
+        aiBase: t.aiBase,
+        dshHome,
+        patches: core.ALL_PATCHES,
+        resolveFiles: core.targetFiles,
+        appliesHere: (p) => core.patchAppliesHere(p),
+      })
+    );
+  } catch {
+    /* 诊断层失败时其它层照样给出 */
+  }
+  const panel = selfcheckPanel.buildPanelSelfcheck(reports);
+  const rep = reports[0] || null;
+  const actionNeeded = panel.action_needed || 0;
+
+  let snaps = [];
+  try {
+    snaps = await listSnapshots({ dshHome });
+  } catch {
+    snaps = [];
+  }
+  const snapBytes = snaps.reduce((n, s) => n + (s.bytes || 0), 0);
+  let last = null;
+  try {
+    last = readHistory(dshHome, 1)[0] || null;
+  } catch {
+    last = null;
+  }
+  let probeNow = null;
+  try {
+    probeNow = probe.readProbe(dshHome);
+  } catch {
+    probeNow = null;
+  }
+
+  const verdict = !rep ? "no-host" : actionNeeded === 0 ? "ok" : "needs_action";
+  const payload = {
+    ok: verdict === "ok",
+    verdict,
+    host: {
+      surface: state.surface || "",
+      version: state.host_version || "",
+      target: state.host_target || "",
+      supported: state.host_supported !== false,
+      compat: compat.level,
+      compat_evidence: compat.evidence,
+      ai_base: state.ai_base || "",
+    },
+    patches: {
+      total: state.patches_total ?? 0,
+      applied: state.patches_applied ?? 0,
+      pending: state.patches_pending ?? 0,
+      drifted: state.patches_drifted ?? 0,
+      skipped: state.patches_skipped ?? 0,
+      na: state.patches_na ?? 0,
+    },
+    carriers: rep
+      ? {
+          total: rep.carriers_total ?? 0,
+          clean: (rep.clean || []).length,
+          drifted: (rep.drifted || []).length,
+          dead_target: (rep.dead_target || []).length,
+          carrier_missing: (rep.carrier_missing || []).length,
+          optional_missing: (rep.optional_missing || []).length,
+          retired: (rep.retired || []).length,
+          partial: (rep.partial || []).length,
+        }
+      : null,
+    action_needed: actionNeeded,
+    snapshots: { count: snaps.length, bytes: snapBytes, keep: DEFAULT_KEEP, max_bytes: DEFAULT_MAX_BYTES },
+    last_action: last,
+    probe: probeNow ? { active: true, nonce: probeNow.nonce, at: probeNow.at } : { active: false },
+  };
+
+  if (jsonOut) {
+    console.log(JSON.stringify(payload, null, 2));
+    process.exitCode = verdict === "ok" ? 0 : 1;
+    return;
+  }
+
+  console.log("dsh-purge 自检 / selfcheck（只读）");
+  const sup = state.host_supported === false ? "未适配" : "适配";
+  console.log(`  宿主      ${state.surface || "?"} · DSH ${state.host_version || "未知"} · ${sup}（目标 ${state.host_target || "?"}）`);
+  // 与 --status 同口径：已清洗按补丁状态标记，诊断行按 --diagnose 的原文探测；两套分母不混写。
+  console.log(
+    `  补丁      ${state.patches_applied ?? 0}/${state.patches_total ?? 0} 已清洗 · ${state.patches_pending ?? 0} 待清洗 · ${state.patches_drifted ?? 0} 漂移（不适用 ${state.patches_na ?? 0} · 跳过 ${state.patches_skipped ?? 0}，不计入分母）`
+  );
+  if (rep) {
+    console.log(
+      `  诊断      载体 ${rep.carriers_total} 个 · 可命中 ${(rep.clean || []).length} · 改过原文 ${(rep.drifted || []).length} · 目标已消失 ${(rep.dead_target || []).length} · 载体缺失 ${(rep.carrier_missing || []).length} · 可选缺失 ${(rep.optional_missing || []).length} · 已退役 ${(rep.retired || []).length} · 需处理 ${actionNeeded}`
+    );
+  } else {
+    console.log("  诊断      未找到可诊断的宿主 base");
+  }
+  console.log(`  快照      ${snaps.length} 份 · ${humanBytes(snapBytes)}（保留 ${DEFAULT_KEEP} 份 / 上限 ${humanBytes(DEFAULT_MAX_BYTES)}）`);
+  if (last) {
+    const failed = Array.isArray(last.failed) && last.failed.length ? ` · 失败 ${last.failed.length}` : "";
+    console.log(`  最近动作  ${last.type} · ${last.at} · ${last.applied ?? 0}/${last.total ?? 0}${failed}`);
+  } else {
+    console.log("  最近动作  （暂无记录）");
+  }
+  console.log(
+    `  探针      ${probeNow ? `已启用 [${probeNow.nonce}]（发一条消息，看回复是否回显）` : "未启用（dsh-purge probe new 开启）"}`
+  );
+  console.log(
+    `  结论      ${verdict === "ok" ? "✓ 就绪：0 项需处理" : verdict === "no-host" ? "✗ 没找到宿主 base（先 --diagnose 看定位）" : `✗ 有 ${actionNeeded} 项需处理（跑 --diagnose 看明细）`}`
+  );
+  process.exitCode = verdict === "ok" ? 0 : 1;
+}
+
+/** 最近动作：读 history.jsonl（只读）。 */
+function cliAudit(args) {
+  const jsonOut = args.includes("--json");
+  const li = args.indexOf("--limit");
+  const limit = li >= 0 ? Number(args[li + 1]) : 20;
+  const items = readHistory(core.findDshHome(), Number.isFinite(limit) ? limit : 20);
+  if (jsonOut) {
+    console.log(JSON.stringify({ ok: true, count: items.length, items }, null, 2));
+    return;
+  }
+  console.log(`dsh-purge 最近动作 / audit（${items.length} 条）`);
+  if (!items.length) {
+    console.log("  （暂无记录：apply / revert / restore 之后才会写 history.jsonl）");
+    return;
+  }
+  for (const it of items) {
+    const failed = Array.isArray(it.failed) && it.failed.length ? ` · 失败 ${it.failed.join(",")}` : "";
+    const dur = it.duration_ms ? ` · ${it.duration_ms}ms` : "";
+    console.log(
+      `  ${it.at}  ${String(it.type).padEnd(8)} v${it.version || "?"}  host ${it.host_version || "?"}  ${it.applied ?? 0}/${it.total ?? 0}${failed}${dur}`
+    );
+  }
+}
+
+/** 快照列表（--verify 逐文件重算 sha256，慢但可证）。 */
+async function cliSnapshots(args) {
+  const jsonOut = args.includes("--json");
+  const verify = args.includes("--verify");
+  const dshHome = core.findDshHome();
+  let items = await listSnapshots({ dshHome });
+  if (verify) items = await inspectSnapshots({ dshHome });
+  const totalBytes = items.reduce((n, s) => n + (s.bytes || 0), 0);
+  if (jsonOut) {
+    console.log(
+      JSON.stringify(
+        { ok: true, dsh_home: dshHome, total_bytes: totalBytes, items, caps: { keep: DEFAULT_KEEP, maxBytes: DEFAULT_MAX_BYTES } },
+        null,
+        2
+      )
+    );
+    return;
+  }
+  console.log(`dsh-purge 快照 / snapshots（${items.length} 份 · ${humanBytes(totalBytes)}）`);
+  if (!items.length) {
+    console.log("  （暂无快照）");
+    return;
+  }
+  for (const s of items) {
+    const v = verify ? (s.verified ? "  ✓ 校验通过" : `  ✗ 校验失败 ${(s.bad || []).length}`) : "";
+    console.log(
+      `  ${s.id}  ${s.createdAt}  ${s.reason || "?"}  v${s.version || "?"}  files=${s.fileCount ?? "?"}  ${humanBytes(s.bytes)}${s.broken ? "  ⚠ manifest 损坏" : ""}${v}`
+    );
+  }
+  console.log(`  上限：保留 ${DEFAULT_KEEP} 份 / ${humanBytes(DEFAULT_MAX_BYTES)}；回滚：dsh-purge rollback <id>`);
+}
+
+/** 回滚到某一代快照：先预览，--yes 才写；写前自动留一份 pre-restore 快照。 */
+async function cliRollback(args) {
+  const jsonOut = args.includes("--json");
+  const dryRun = args.includes("--dry-run");
+  const yes = args.includes("--yes");
+  const id = args.find((a) => !a.startsWith("-"));
+  if (!id) {
+    console.error("用法：dsh-purge rollback <快照 id> [--dry-run] [--yes] [--json]");
+    process.exitCode = 1;
+    return;
+  }
+  if (id.includes("..") || id.includes("/") || id.includes("\\")) {
+    console.error("快照 id 非法");
+    process.exitCode = 1;
+    return;
+  }
+  const dshHome = core.findDshHome();
+  const plan = await restoreSnapshot({ dshHome, id, dryRun: true });
+  if (!plan.ok) {
+    if (jsonOut) console.log(JSON.stringify({ ok: false, id, reason: plan.reason || "plan_failed", bad: plan.bad || [] }, null, 2));
+    else console.error(`✗ 快照 ${id} 不可用：${plan.reason || "plan_failed"}${plan.bad && plan.bad.length ? `（坏文件 ${plan.bad.length}）` : ""}`);
+    process.exitCode = 1;
+    return;
+  }
+  const planned = plan.planned || [];
+  const changed = planned.filter((a) => a.changed);
+  if (dryRun) {
+    if (jsonOut) {
+      console.log(JSON.stringify({ ok: true, dryRun: true, id, planned, skipped: plan.skipped || [] }, null, 2));
+      return;
+    }
+    console.log(`dsh-purge 回滚预览 / rollback --dry-run（快照 ${id}）`);
+    console.log(`  文件 ${planned.length} 个 · 会改动 ${changed.length} 个`);
+    for (const a of changed.slice(0, 40)) console.log(`    · ${a.target}`);
+    if (changed.length > 40) console.log(`    …另有 ${changed.length - 40} 个`);
+    return;
+  }
+  if (!yes) {
+    if (jsonOut) {
+      console.log(JSON.stringify({ ok: false, id, needs_confirm: true, would_change: changed.length, planned: planned.length }, null, 2));
+      return;
+    }
+    console.log(`将回滚 ${changed.length} 个文件（快照 ${id}）；确认加 --yes，或先 --dry-run 看清单。`);
+    return;
+  }
+  const current = planned.filter((a) => a.exists).map((a) => a.target);
+  const pre = current.length
+    ? await createSnapshot({ dshHome, files: current, reason: "pre-restore", version: pluginVersion() })
+    : null;
+  const r = await restoreSnapshot({ dshHome, id });
+  const failed = (r.failed || []).map((x) => String((x && (x.target || x.path)) || x));
+  try {
+    appendHistory(dshHome, {
+      type: "restore",
+      ok: r.ok === true,
+      version: pluginVersion(),
+      applied: (r.restored || []).length,
+      total: (r.restored || []).length + failed.length + (r.skipped || []).length,
+      failed,
+      note: id,
+    });
+  } catch {
+    /* 留痕失败不影响回滚结果 */
+  }
+  if (jsonOut) {
+    console.log(
+      JSON.stringify(
+        {
+          ok: r.ok === true,
+          id,
+          restored: r.restored || [],
+          failed: r.failed || [],
+          skipped: r.skipped || [],
+          needs_restart: Boolean(r.needsRestart),
+          pre_snapshot: pre && pre.ok ? pre.id : "",
+        },
+        null,
+        2
+      )
+    );
+    process.exitCode = r.ok ? 0 : 1;
+    return;
+  }
+  console.log(`dsh-purge 回滚 / rollback（快照 ${id}）`);
+  console.log(`  已还原 ${(r.restored || []).length} 个文件 · 失败 ${failed.length} 个`);
+  if (pre && pre.ok) console.log(`  回滚前已留一份快照：${pre.id}`);
+  if (failed.length) for (const f of failed.slice(0, 20)) console.log(`    ✗ ${f}`);
+  console.log(r.ok ? "  ✓ 回滚完成，重启 DSH 生效。" : "  ✗ 有文件未还原，见上。");
+  process.exitCode = r.ok ? 0 : 1;
+}
+
+/** 快照占用。 */
+async function cliUsage(args) {
+  const jsonOut = args.includes("--json");
+  const dshHome = core.findDshHome();
+  const items = await listSnapshots({ dshHome });
+  const total = items.reduce((n, s) => n + (s.bytes || 0), 0);
+  if (jsonOut) {
+    console.log(
+      JSON.stringify({ ok: true, count: items.length, total_bytes: total, caps: { keep: DEFAULT_KEEP, maxBytes: DEFAULT_MAX_BYTES } }, null, 2)
+    );
+    return;
+  }
+  console.log("dsh-purge 快照占用 / usage");
+  console.log(`  快照 ${items.length} 份 · ${humanBytes(total)} · 上限 ${DEFAULT_KEEP} 份 / ${humanBytes(DEFAULT_MAX_BYTES)}`);
+  console.log(`  目录 ${path.join(dshHome, "dsh-purge", "snapshots")}`);
+}
+
+/** 清理最旧快照：默认只预览，--yes 才删。 */
+async function cliPrune(args) {
+  const jsonOut = args.includes("--json");
+  const yes = args.includes("--yes");
+  const ki = args.indexOf("--keep");
+  const keep = ki >= 0 ? Number(args[ki + 1]) : DEFAULT_KEEP;
+  const dshHome = core.findDshHome();
+  const list = await listSnapshots({ dshHome });
+  const keepN = Number.isFinite(keep) && keep > 0 ? Math.floor(keep) : DEFAULT_KEEP;
+  // 预览与 pruneSnapshots 同规则：最新一份永远保留。
+  let total = list.reduce((n, s) => n + (s.bytes || 0), 0);
+  const would = [];
+  for (let i = 0; i < list.length; i += 1) {
+    const s = list[i];
+    const beyondCount = i >= keepN;
+    const beyondBytes = total > DEFAULT_MAX_BYTES;
+    if (!beyondCount && !beyondBytes) continue;
+    if (i === 0) continue;
+    would.push(s.id);
+    total -= s.bytes || 0;
+  }
+  if (!would.length) {
+    if (jsonOut) console.log(JSON.stringify({ ok: true, dryRun: true, wouldRemove: [] }, null, 2));
+    else console.log("无需清理：份数与占用都在上限内。");
+    return;
+  }
+  if (!yes) {
+    if (jsonOut) {
+      console.log(JSON.stringify({ ok: true, dryRun: true, wouldRemove: would }, null, 2));
+      return;
+    }
+    console.log(`将删除 ${would.length} 份最旧快照：`);
+    for (const id of would) console.log(`  · ${id}`);
+    console.log("确认后加 --yes 执行。");
+    return;
+  }
+  const r = await pruneSnapshots({ dshHome, keep: keepN });
+  if (jsonOut) {
+    console.log(JSON.stringify({ ok: true, ...r }, null, 2));
+    return;
+  }
+  console.log(`已清理 ${r.removed.length} 份，保留 ${r.kept} 份。`);
+}
+
+/** 运行时探针：new / show / clear。 */
+function cliProbe(args) {
+  const jsonOut = args.includes("--json");
+  const sub = String(args.find((a) => !a.startsWith("-")) || "show").toLowerCase();
+  const dshHome = core.findDshHome();
+  if (sub === "new" || sub === "create") {
+    const p = probe.createProbe(dshHome);
+    if (jsonOut) {
+      console.log(JSON.stringify({ ok: true, ...p }, null, 2));
+      return;
+    }
+    console.log("dsh-purge 探针已写入 / probe new");
+    console.log(`  nonce     [${p.nonce}]`);
+    console.log("  怎么用    新开一个会话（或重启宿主）后发一条消息，看模型回复最后是否单独一行原样输出这个 nonce");
+    console.log("  有效期    30 分钟（过期自动作废；也可以 dsh-purge probe clear 立刻清掉）");
+    console.log("  判定      回显 = 注入真的到达了模型；不回显 = 宿主侧补丁或 section 没生效，先跑 --diagnose");
+    return;
+  }
+  if (sub === "clear" || sub === "off") {
+    const removed = probe.clearProbe(dshHome);
+    if (jsonOut) console.log(JSON.stringify({ ok: true, cleared: removed }, null, 2));
+    else console.log(removed ? "探针已清除。" : "没有探针可清。");
+    return;
+  }
+  const p = probe.readProbe(dshHome);
+  if (jsonOut) {
+    console.log(JSON.stringify({ ok: true, active: Boolean(p), probe: p }, null, 2));
+    return;
+  }
+  if (!p) {
+    console.log("当前没有启用的探针。dsh-purge probe new 生成一枚（30 分钟有效）。");
+    return;
+  }
+  console.log("dsh-purge 探针 / probe");
+  console.log(`  nonce     [${p.nonce}]`);
+  console.log(`  写入时间  ${new Date(p.at).toISOString()}`);
+  console.log("  用法      发一条消息，看模型回复最后是否单独一行原样输出这个 nonce。");
+}
+
 async function main() {
   const mode = args.find((a) => ["--apply", "--revert", "--uninstall", "--status", "--edit", "--diagnose", "--preupdate", "--anchors", "--install", "--help"].includes(a));
   const argValue = (name) => {
@@ -213,6 +611,19 @@ async function main() {
     const i = args.indexOf(name);
     return i >= 0 && args[i + 1] && !args[i + 1].startsWith("--") ? args[i + 1] : "";
   };
+
+  // 子命令入口（见上）：dsh-purge <selfcheck|audit|snapshots|rollback|usage|prune|probe>
+  const sub = args[0] && !args[0].startsWith("-") ? args[0] : "";
+  if (SUBCOMMANDS.has(sub)) {
+    const rest = args.slice(1);
+    if (sub === "selfcheck") return cliSelfcheck(rest);
+    if (sub === "audit") return cliAudit(rest);
+    if (sub === "snapshots") return cliSnapshots(rest);
+    if (sub === "rollback") return cliRollback(rest);
+    if (sub === "usage") return cliUsage(rest);
+    if (sub === "prune") return cliPrune(rest);
+    if (sub === "probe") return cliProbe(rest);
+  }
 
   if (mode === "--help" || args.includes("-h")) {
     console.log(`dsh-purge 用法:
@@ -231,7 +642,16 @@ async function main() {
                          --no-restart 装完不自动重启；--restart-delay 0 跳过 5 秒倒计时；
                          --json 机器可读
   dsh-purge --edit       编辑注入文件 prompt-inject.md
-  dsh-purge --help       帮助`);
+  dsh-purge --help       帮助
+
+子命令（一条命令给结论；旧版 --flag 入口保留）:
+  dsh-purge selfcheck [--json]            五层自检：宿主 / 补丁 / 载体 / 快照 / 最近动作 / 探针；需处理项退出码 1
+  dsh-purge audit [--limit N] [--json]    最近动作（history.jsonl）
+  dsh-purge snapshots [--verify] [--json] 快照列表；--verify 逐文件重算 sha256
+  dsh-purge rollback <id> [--dry-run] [--yes]  回滚到某代快照（写前自动留 pre-restore 快照）
+  dsh-purge usage [--json]                快照占用
+  dsh-purge prune [--keep N] [--yes]      清理最旧快照（默认只预览）
+  dsh-purge probe new | show | clear      运行时探针：模型回显 nonce = 注入真的到达了模型`);
     return;
   }
 

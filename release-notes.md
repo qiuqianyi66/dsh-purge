@@ -1,3 +1,18 @@
+# 1.2.21
+
+## 中文
+
+- **CLI 子命令面补齐**（后端本来就有，只差出口）：`selfcheck [--json]` 一屏自检（宿主 / 补丁 / 诊断 / 快照 / 最近动作 / 探针；有需处理项退出码 1）、`audit [--limit N]` 最近动作、`snapshots [--verify]` / `rollback <id> [--dry-run] [--yes]` / `usage` / `prune [--keep N] [--yes]` 快照与回滚。旧版 `--flag` 入口全部保留。
+- **运行时探针 `probe new|show|clear`**：写一个 30 分钟 TTL 的一次性 nonce 到 `$DSH_HOME/dsh-purge/probe.json`，由系统提示词里的 `dsh-purge:probe` 段要求模型原样回显——回显 = 注入真的到达了模型（文件打上补丁 ≠ 模型收到了）。
+- **文档**：新增 `AGENTS.md`（给 AI agent 的 CLI 参考 + 症状→动作）；README / README.en / llms.txt 里漂移的版本号与测试数同步到 1.2.21 / 325 条。
+- **对照社区版 1.8.1 的差距报告**：`docs/plans/community-benchmark-20261215.md`。
+
+## English
+
+- **CLI subcommands**: `selfcheck [--json]` (one-screen verdict across host / patches / diagnose / snapshots / last action / probe; exit 1 when something needs action), `audit [--limit N]`, `snapshots [--verify]`, `rollback <id> [--dry-run] [--yes]`, `usage`, `prune [--keep N] [--yes]`. All existing `--flag` entry points are kept.
+- **Runtime probe `probe new|show|clear`**: writes a one-shot nonce with a 30-minute TTL to `$DSH_HOME/dsh-purge/probe.json`; the `dsh-purge:probe` system-prompt section asks the model to echo it — echo means the injection really reached the model.
+- **Docs**: new `AGENTS.md` (agent-facing CLI reference + symptom→action); version and test counts in README / README.en / llms.txt synced to 1.2.21 / 325 tests.
+- **Community 1.8.1 benchmark**: `docs/plans/community-benchmark-20261215.md`.
 # 1.2.20
 
 ## 中文
